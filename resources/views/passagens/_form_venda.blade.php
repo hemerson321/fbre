@@ -83,7 +83,7 @@
                 <span style="color:var(--cor1)">■</span> dia de viagem desta lancha · toque em qualquer dia para alterar
               </div>
               @unless(auth()->user()->ehRevendedor())
-              <div class="mt-2 border-t pt-2" x-show="!calEscolha">
+              <div class="mt-2 border-t pt-2" x-show="!calEscolha && !datasFixasAtual">
                 <label class="text-[11px] font-bold text-slate-500">📅 Outra data desta lancha (operador)</label>
                 <input type="date" class="field !min-h-0 !py-1 text-sm w-full mt-1" :value="viagemData" @change="escolherDataManual($event.target.value)">
                 <p class="text-[10px] text-slate-400 mt-0.5">Use quando a lancha viajar numa data fora do padrão da semana.</p>
