@@ -30,6 +30,8 @@ class Atendimento
             'modulo' => 'passagem',
             'cliente_telefone' => $fone,
         ]);
+        $novoContato = ! $conversa->exists;
+        $ultimaAntes = $conversa->exists ? $conversa->ultima_msg_em : null;
         if (! $conversa->exists) {
             $conversa->status = 'aguardando';
             $conversa->funil = 'novo';
@@ -45,6 +47,18 @@ class Atendimento
         $conversa->ultima_msg_em = now();
         $conversa->nao_lidas = (int) $conversa->nao_lidas + 1;
         $conversa->save();
+
+        // boas-vindas automática (antes de gravar a msg do cliente, pra ficar na ordem certa no histórico)
+        $bvEnviada = false;
+        try { $bvEnviada = $this->boasVindas($conversa, $novoContato || $reabrindo, $ultimaAntes); }
+        catch (\Throwable $e) { \Illuminate\Support\Facades\Log::warning('boasVindas: '.$e->getMessage()); }
+        if ($bvEnviada) {
+            // a lista de conversas continua mostrando a mensagem do cliente como a última
+            $conversa->ultima_msg_texto = mb_substr($texto, 0, 255);
+            $conversa->ultima_msg_origem = 'cliente';
+            $conversa->ultima_msg_em = now();
+            $conversa->save();
+        }
 
         $msg = Mensagem::create([
             'empresa_id' => $conexao->empresa_id,
@@ -70,6 +84,50 @@ class Atendimento
         }
 
         return $msg;
+    }
+
+    public const BOASVINDAS_PADRAO = "⏰ *ATENDIMENTO*\nSeg à Sex: 08h às 17:00h\nSáb/feriado: 08h às 12:00h\n\n🎫 *COMPRA DA PASSAGEM*\nNo porto do Ajato (Manaus Moderna/Balsa Laranja) ou pelo WhatsApp via Pix/Transferência\n\nOlá, {saudacao}! 🙋🏻‍♀️";
+
+    /**
+     * Mensagem de boas-vindas quando o cliente entra em contato — SÓ no atendimento com OPERADORES.
+     * Se o agente de IA vai responder agora, não manda (o agente cumprimenta do jeito dele).
+     * {saudacao} vira Bom dia / Boa tarde / Boa noite pelo fuso da empresa; {nome} = 1º nome do cliente.
+     */
+    public function boasVindas(Conversa $conversa, bool $inicio, $ultimaAntes = null): bool
+    {
+        $emp = \App\Models\Empresa::find($conversa->empresa_id);
+        if (! $emp || ! $emp->config('boasvindas_ativo')) return false;
+
+        $horas = max(1, min(168, (int) $emp->config('boasvindas_horas', 12)));
+        $voltou = $ultimaAntes && \Illuminate\Support\Carbon::parse($ultimaAntes)->lt(now()->subHours($horas));
+        if (! $inicio && ! $voltou) return false;
+
+        $ctx = $conversa->contexto ?? [];
+        if (! empty($ctx['boasvindas_em']) && \Illuminate\Support\Carbon::parse($ctx['boasvindas_em'])->gt(now()->subHours($horas))) return false;
+
+        // atendimento do AGENTE (IA) respondendo agora -> sem boas-vindas
+        if (app(\App\Services\AgenteBot::class)->agenteAtendeAgora($conversa)) return false;
+
+        $h = (int) now()->setTimezone((string) $emp->config('fuso', 'America/Manaus'))->format('G');
+        $saud = $h < 12 ? 'Bom dia' : ($h < 18 ? 'Boa tarde' : 'Boa noite');
+        $nome = trim((string) (explode(' ', trim((string) $conversa->cliente_nome))[0] ?? ''));
+        $texto = trim((string) $emp->config('boasvindas_texto', ''));
+        if ($texto === '') $texto = self::BOASVINDAS_PADRAO;
+        $texto = str_replace(['{saudacao}', '{SAUDACAO}', '{nome}', '{NOME}'], [$saud, mb_strtoupper($saud), $nome, $nome], $texto);
+
+        $ctx['boasvindas_em'] = now()->toIso8601String();
+        $conversa->forceFill(['contexto' => $ctx])->save();
+
+        $img = trim((string) $emp->config('boasvindas_imagem', ''));
+        if ($img !== '') {
+            $ext = strtolower(pathinfo($img, PATHINFO_EXTENSION));
+            $mime = ['png' => 'image/png', 'webp' => 'image/webp', 'gif' => 'image/gif'][$ext] ?? 'image/jpeg';
+            $r = $this->registrarSaidaMidia($conversa, $img, $mime, basename($img), $texto, 'sistema');
+            if ($r['ok'] ?? false) return true;
+            // imagem falhou: manda ao menos o texto
+        }
+        $this->registrarSaida($conversa, $texto, 'sistema');
+        return true;
     }
 
     /** Mensagem enviada ao cliente (humano/ia/sistema) -> envia pelo WhatsApp e grava. */

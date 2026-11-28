@@ -135,6 +135,8 @@ class AgenteBot
                 ->map(fn ($m) => ['role' => $m->direcao === 'entrada' ? 'user' : 'assistant', 'content' => (string) $m->texto])
                 ->all();
             if (! $historico) return;
+            // a conversa pode começar com mensagem nossa (boas-vindas/CRM): a IA sempre recebe o cliente primeiro
+            if (($historico[0]['role'] ?? '') === 'assistant') array_unshift($historico, ['role' => 'user', 'content' => '[início do atendimento]']);
 
             // MEMÓRIA: o cliente voltou depois do atendimento encerrado -> o agente ainda lembra do que foi falado
             // (as últimas mensagens de até 2 dias atrás), pra não tratar "obrigado, boa noite" como cliente novo.
@@ -275,6 +277,19 @@ class AgenteBot
         $sistema = $this->promptSistema($a);
         // modo teste NÃO gera cobrança real: mantém o texto como veio (marcador visível, se houver)
         return $this->llm->chat($prov, [['role' => 'user', 'content' => $texto]], $sistema, 600);
+    }
+
+    /** O agente de IA vai responder esta conversa AGORA? (mesmas regras do processar) */
+    public function agenteAtendeAgora(Conversa $c): bool
+    {
+        try {
+            $a = \App\Models\AtendTela::agentePara($c);
+            if (! $a || $a->regra('desligado') || ! $a->llm) return false;
+            if ($c->precisa_humano ?? false) return false;
+            return $this->deveResponder($a, $c);
+        } catch (\Throwable $e) {
+            return false;
+        }
     }
 
     protected function deveResponder(Agente $a, Conversa $c): bool
