@@ -210,6 +210,7 @@ class PassagemController extends Controller
             'formaInicial' => $u->formasPermitidas()[0] ?? 'avista',
             'podeParcial' => $u->podeParcial(),
             'podeRetroativo' => $u->podeRetroativo(),
+            'maxVendaISO' => now()->addDays(max(1, (int) (Tenant::empresa()?->config('venda_antecedencia_dias', 30))))->toDateString(),
             'mostraComprador' => (bool) Tenant::empresa()->config('comprador_passagem', true),
             'usaTaxaEmbarque' => (bool) Tenant::empresa()->config('usa_taxa_embarque', false),
             'usaAlimentacao' => (bool) Tenant::empresa()->config('usa_alimentacao', true),

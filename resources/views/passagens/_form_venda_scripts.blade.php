@@ -20,6 +20,7 @@
       regrasIdade:@js($regrasIdade ?? []),
       gratInfo:null, pcdInfo:null, idosoMeiaInfo:null, _gratTok:0,
       podeRetroativo:@js($podeRetroativo), checkinAuto:@js($checkinAuto ?? true),
+      maxVendaISO:@js($maxVendaISO ?? null),
       capturaAberta:false, capturaUrl:'', capturaSid:'', capturaDesde:0, capturaTimer:null, capturaStatus:'', capturaAviso:'', _avisoT:null,
       camAberta:false, camStream:null, camFacing:'environment', camTargetIdx:0, camStatus:'', camLendo:false,
       usaEmbarque:@js($usaTaxaEmbarque ?? false), usaAlim:@js($usaAlimentacao ?? true), labelTaxa:@js($labelTaxa ?? 'Taxa de embarque'), labelAlim:@js($labelAlim ?? 'Alimentação'),
@@ -348,7 +349,7 @@
         const ini=new Date(ano,mes,1); ini.setDate(1-ini.getDay());
         const md=this.mapaDias; const cur=this.embarcacaoSel?String(this.embarcacaoSel):''; const out=[];
         for(let i=0;i<42;i++){ const d=new Date(ini); d.setDate(ini.getDate()+i); const iso=this.isoLocal(d); const outroMes=d.getMonth()!==mes; const w=d.getDay();
-          const dataOk=(this.podeRetroativo || iso>=this.hojeISO);
+          const dataOk=(this.podeRetroativo || iso>=this.hojeISO) && (!this.maxVendaISO || iso<=this.maxVendaISO);
           const diasW=(!outroMes && md[w]) ? md[w] : [];
           const temAtual=cur ? diasW.some(o=>String(o.embId)===cur) : diasW.length>0; // dia normal desta lancha (azul)
           const valido=dataOk && !outroMes; // operador pode escolher QUALQUER dia do mês

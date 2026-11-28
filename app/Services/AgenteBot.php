@@ -636,7 +636,7 @@ class AgenteBot
     protected function proximasDatasDia(int $dia, int $meses = 2, ?string $hora = null): string
     {
         $d = now()->startOfDay();
-        $limite = now()->startOfDay()->addMonths(max(1, $meses));
+        $limite = now()->startOfDay()->addDays(max(1, (int) (\App\Support\Tenant::empresa()?->config('venda_antecedencia_dias', 30))));
         $datas = [];
         while ($d->lte($limite) && count($datas) < 4) {
             if ($d->dayOfWeek === $dia && ! $this->jaPassou($d, $hora)) $datas[] = $d->format('d/m');

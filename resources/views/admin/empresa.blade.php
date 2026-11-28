@@ -24,6 +24,11 @@
   <div class="sm:col-span-2"><label class="label">Chave PIX (impressa no comprovante)</label><input name="pix" class="input" value="{{ old('pix',$empresa->pix) }}"></div>
   <div class="sm:col-span-2"><label class="label">Rodapé do comprovante</label><textarea name="rodape_comprovante" rows="2" class="input !min-h-[60px] py-2">{{ old('rodape_comprovante',$empresa->rodape_comprovante) }}</textarea></div>
   <div class="sm:col-span-2"><label class="label">Aviso em destaque no topo do bilhete</label><textarea name="aviso_comprovante" rows="2" class="input !min-h-[60px] py-2" placeholder="Ex.: Passageiro no porto com 1 hora de antecedência à saída da embarcação">{{ old('aviso_comprovante',$empresa->aviso_comprovante) }}</textarea></div>
+  <div class="sm:col-span-2 sm:w-1/2">
+    <label class="label">📅 Dias de antecedência para vender passagem</label>
+    <input type="number" name="venda_antecedencia_dias" min="1" max="365" class="input !min-h-[40px]" value="{{ $empresa->config('venda_antecedencia_dias', 30) }}">
+    <p class="text-[11px] text-slate-400 mt-0.5">Até quantos dias à frente o calendário de datas deixa vender (padrão 30). O operador ainda pode usar "Outra data" para exceções.</p>
+  </div>
   <div class="sm:col-span-2 border rounded-lg px-3 py-2 bg-emerald-50 border-emerald-200" x-data="{ on: {{ $empresa->config('autoatend_ativo', false) ? 'true' : 'false' }} }">
     <label class="flex items-start gap-2 text-sm font-semibold">
       <input type="checkbox" name="autoatend_ativo" value="1" x-model="on" @checked($empresa->config('autoatend_ativo', false)) class="w-5 h-5 rounded mt-0.5 shrink-0">

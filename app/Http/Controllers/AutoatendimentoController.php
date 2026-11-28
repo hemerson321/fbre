@@ -182,8 +182,9 @@ class AutoatendimentoController extends Controller
         $hh = $hora ? substr($hora, 0, 5) : null;
         $out = [];
         $d = now()->startOfDay();
-        $limite = now()->startOfDay()->addMonths(2);
-        while ($d->lte($limite) && count($out) < 8) {
+        $dias = max(1, (int) (Tenant::empresa()?->config('venda_antecedencia_dias', 30)));
+        $limite = now()->startOfDay()->addDays($dias);
+        while ($d->lte($limite) && count($out) < 12) {
             if ($d->dayOfWeek === (int) $dia) {
                 $passou = $d->isToday() && $hh && now()->format('H:i') >= $hh;
                 if (! $passou) {

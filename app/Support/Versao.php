@@ -8,5 +8,5 @@ namespace App\Support;
  */
 class Versao
 {
-    public const ATUAL = 'v2026.11.28.749';
+    public const ATUAL = 'v2026.11.28.750';
 }
