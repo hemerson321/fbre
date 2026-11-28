@@ -159,6 +159,12 @@ Route::middleware('auth')->group(function () {
     Route::post('/passagens/atendimento/{conversa}/auto-link', [\App\Http\Controllers\AutoatendimentoController::class, 'gerar'])->name('atendimento.autolink')->middleware('perm:passagem.atendimento');
     Route::post('/passagens/atendimento/{conversa}/fechar', [AtendimentoController::class, 'fechar'])->name('atendimento.fechar')->middleware('perm:passagem.atendimento');
     Route::post('/passagens/atendimento/{conversa}/enviar-bilhete/{passagem}', [AtendimentoController::class, 'enviarBilhete'])->name('atendimento.enviar-bilhete')->middleware('perm:passagem.atendimento');
+    Route::post('/passagens/atendimento-apagar-todas', [AtendimentoController::class, 'destroyConversasTodas'])->name('atendimento.conversas.destroy-todas')->middleware('perm:passagem.atendimento');
+    Route::post('/passagens/atendimento/{conversa}/apagar', [AtendimentoController::class, 'destroyConversa'])->name('atendimento.conversa.destroy')->middleware('perm:passagem.atendimento');
+    Route::post('/passagens/atendimento/{conversa}/vendas-apagar-todas', [AtendimentoController::class, 'destroyVendasTodas'])->name('atendimento.vendas.destroy-todas')->middleware('perm:passagem.atendimento');
+    Route::post('/passagens/atendimento/{conversa}/venda/{passagem}/apagar', [AtendimentoController::class, 'destroyVenda'])->name('atendimento.venda.destroy')->middleware('perm:passagem.atendimento');
+    Route::post('/passagens/atendimento/{conversa}/links-apagar-todos', [AtendimentoController::class, 'destroyLinksTodos'])->name('atendimento.links.destroy-todos')->middleware('perm:passagem.atendimento');
+    Route::post('/passagens/atendimento/{conversa}/link/{autoLink}/apagar', [AtendimentoController::class, 'destroyLink'])->name('atendimento.link.destroy')->middleware('perm:passagem.atendimento');
     Route::post('/passagens/atendimento/{conversa}/reiniciar', [AtendimentoController::class, 'reiniciar'])->name('atendimento.reiniciar')->middleware('perm:passagem.atendimento');
     // Atendimento — telas de atendimento (cada tela = números de WhatsApp + quem atende); só administrador
     Route::get('/passagens/atendimento-telas', [\App\Http\Controllers\AtendTelaController::class, 'index'])->name('atendimento.telas')->middleware('perm:passagem.atendimento');

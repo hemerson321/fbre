@@ -92,6 +92,70 @@ class AtendimentoController extends Controller
         ]));
     }
 
+    public function destroyConversa(Conversa $conversa)
+    {
+        abort_unless($conversa->empresa_id === Tenant::id(), 404);
+        $conversa->mensagens()->delete();
+        $conversa->delete();
+        return response()->json(['ok' => true]);
+    }
+
+    public function destroyConversasTodas()
+    {
+        abort_unless(auth()->user()?->isAdmin() ?? false, 403);
+        $ids = Conversa::where('empresa_id', Tenant::id())->pluck('id');
+        if ($ids->isNotEmpty()) {
+            \App\Models\Mensagem::whereIn('conversa_id', $ids)->delete();
+            Conversa::whereIn('id', $ids)->delete();
+        }
+        return response()->json(['ok' => true, 'qtd' => $ids->count()]);
+    }
+
+    protected function apagarPassagem(\App\Models\Passagem $p): void
+    {
+        \App\Models\Pagamento::where('modulo', 'passagem')->where('origem_id', $p->id)->delete();
+        $p->passageiros()->delete();
+        $p->delete();
+    }
+
+    public function destroyVenda(Conversa $conversa, \App\Models\Passagem $passagem)
+    {
+        abort_unless($passagem->empresa_id === Tenant::id(), 404);
+        $this->apagarPassagem($passagem);
+        return response()->json(['ok' => true]);
+    }
+
+    public function destroyVendasTodas(Conversa $conversa)
+    {
+        abort_unless(auth()->user()?->isAdmin() ?? false, 403);
+        $fone = preg_replace('/\D/', '', (string) $conversa->cliente_telefone);
+        $f8 = $fone !== '' ? substr($fone, -8) : '';
+        if ($f8 === '') return response()->json(['ok' => true, 'qtd' => 0]);
+        $ps = \App\Models\Passagem::where('comprador_telefone', 'like', "%$f8%")->get();
+        foreach ($ps as $p) { $this->apagarPassagem($p); }
+        return response()->json(['ok' => true, 'qtd' => $ps->count()]);
+    }
+
+    public function destroyLink(Conversa $conversa, \App\Models\AutoLink $autoLink)
+    {
+        abort_unless($autoLink->empresa_id === Tenant::id(), 404);
+        $autoLink->delete();
+        return response()->json(['ok' => true]);
+    }
+
+    public function destroyLinksTodos(Conversa $conversa)
+    {
+        abort_unless(auth()->user()?->isAdmin() ?? false, 403);
+        $fone = preg_replace('/\D/', '', (string) $conversa->cliente_telefone);
+        $f8 = $fone !== '' ? substr($fone, -8) : '';
+        $q = \App\Models\AutoLink::query();
+        if ($f8 !== '') { $q->where(function ($w) use ($conversa, $f8) { $w->where('conversa_id', $conversa->id)->orWhereHas('conversa', fn ($c) => $c->where('cliente_telefone', 'like', "%$f8%")); }); }
+        else { $q->where('conversa_id', $conversa->id); }
+        $ids = $q->pluck('id');
+        if ($ids->isNotEmpty()) \App\Models\AutoLink::whereIn('id', $ids)->delete();
+        return response()->json(['ok' => true, 'qtd' => $ids->count()]);
+    }
+
     public function enviarBilhete(Request $request, Conversa $conversa, \App\Models\Passagem $passagem)
     {
         abort_unless($conversa->empresa_id === Tenant::id() && $passagem->empresa_id === Tenant::id(), 404);
@@ -114,6 +178,11 @@ class AtendimentoController extends Controller
                 '🎫 Bilhete '.$passagem->numeroFormatado().' emitido pelo atendente'.($enviado ? ' e enviado ao cliente.' : '.'),
                 'humano', auth()->id(), auth()->user()->name ?? 'Operador'
             );
+        } catch (\Throwable $e) {}
+        // marca o pré-cadastro pendente desta conversa como concluído (some o botão "Finalizar")
+        try {
+            $al = \App\Models\AutoLink::where('conversa_id', $conversa->id)->whereIn('status', ['aguardando', 'cadastro'])->orderByDesc('id')->first();
+            if ($al) { $al->forceFill(['status' => 'pago'])->save(); }
         } catch (\Throwable $e) {}
         return response()->json(['ok' => true, 'enviado' => $enviado]);
     }

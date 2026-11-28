@@ -66,6 +66,9 @@
         <a href="{{ route('atendimento.index',['status'=>$k]) }}" class="px-2.5 py-1 rounded-full font-semibold {{ $filtro===$k ? 'bg-slate-800 text-white' : 'bg-slate-100 text-slate-600' }}">{{ $l }}</a>
       @endforeach
     </div>
+    @if(auth()->user()->isAdmin())
+    <button type="button" onclick="atdApagarTodasConversas()" class="mb-2 text-[11px] text-rose-500 hover:text-rose-700 underline self-start">🗑️ apagar todas as conversas</button>
+    @endif
     <div id="alertaAtend" class="mb-2 rounded-xl border border-rose-300 bg-rose-50 p-2" style="{{ ($precisaHumano ?? 0) ? '' : 'display:none' }}">
       <div class="text-xs font-bold text-rose-700 mb-1">🔔 <span data-n>{{ $precisaHumano ?? 0 }}</span> cliente(s) esperando atendente</div>
       <div data-lista class="space-y-0.5"></div>
@@ -96,6 +99,7 @@
         <form method="post" action="{{ route('atendimento.assumir',$sel) }}" class="shrink-0">@csrf<button class="btn btn-primary btn-sm">Assumir</button></form>
         @endif
         <form method="post" action="{{ route('atendimento.reiniciar',$sel) }}" onsubmit="return confirm('Reiniciar a sessão? O agente atende como novo.')" class="shrink-0">@csrf<button class="btn btn-ghost btn-sm" title="Agente esquece o histórico">🔄</button></form>
+        <button type="button" @click="delConversa()" class="btn btn-ghost btn-sm shrink-0" title="Apagar esta conversa">🗑️</button>
         <form method="post" action="{{ route('atendimento.fechar',$sel) }}" onsubmit="return confirm('Finalizar o pedido? A conversa é encerrada.')" class="shrink-0">@csrf<button class="btn btn-primary btn-sm" style="background:var(--cor2)">✅ Finalizar</button></form>
       </header>
 
@@ -163,7 +167,7 @@
       <div class="flex items-center gap-1 p-1.5 border-b bg-slate-50">
         <button type="button" class="atd-tab flex-1 rounded-lg px-2 py-2 text-sm font-bold text-slate-600" :data-on="tab==='rapidas'?1:0" :style="tab==='rapidas' ? 'background:var(--cor1)' : ''" @click="tab='rapidas'">⚡ Rápidas</button>
         <button type="button" class="atd-tab flex-1 rounded-lg px-2 py-2 text-sm font-bold text-slate-600" :data-on="tab==='vender'?1:0" :style="tab==='vender' ? 'background:var(--cor2)' : ''" @click="tab='vender'; focarPassageiro()">🎫 Vender</button>
-        <button type="button" class="atd-tab flex-1 rounded-lg px-2 py-2 text-sm font-bold text-slate-600" :data-on="tab==='cliente'?1:0" :style="tab==='cliente' ? 'background:#334155' : ''" @click="tab='cliente'">👤 Cliente</button>
+        <button type="button" class="atd-tab flex-1 rounded-lg px-2 py-2 text-sm font-bold text-slate-600" :data-on="tab==='cliente'?1:0" :style="tab==='cliente' ? 'background:#334155' : ''" @click="tab='cliente'">📋 Vendas</button>
         <button type="button" @click="painel=false" class="lg:hidden btn btn-ghost btn-sm">✕</button>
       </div>
 
@@ -235,7 +239,10 @@
       <div x-show="tab==='cliente'" x-cloak class="flex-1 min-h-0 overflow-y-auto atd-scroll p-3 space-y-3">
         {{-- histórico do cliente: vendas + links (mais recente primeiro) --}}
         <div>
-          <div class="label mb-1">🎫 Vendas deste cliente ({{ ($histVendas ?? collect())->count() }})</div>
+          <div class="flex items-center justify-between mb-1">
+            <div class="label !mb-0">🎫 Vendas deste cliente ({{ ($histVendas ?? collect())->count() }})</div>
+            @if(auth()->user()->isAdmin() && ($histVendas ?? collect())->isNotEmpty())<button type="button" @click="delVendasTodas()" class="text-[11px] text-rose-500 hover:text-rose-700 underline">🗑️ apagar todas</button>@endif
+          </div>
           @forelse(($histVendas ?? collect()) as $v)
           @php $vcls = $v->cancelada ? 'bg-slate-100 border-slate-200' : (($v->status_pagamento ?? '')==='pago' ? 'bg-emerald-50 border-emerald-200' : 'bg-amber-50 border-amber-200'); @endphp
           <div class="rounded-xl border px-3 py-2 mb-1.5 {{ $vcls }}">
@@ -246,6 +253,7 @@
             <div class="text-[12px] text-slate-600 mt-0.5">{{ $v->origem }} → {{ $v->destino }}@if($v->data_viagem) · {{ $v->data_viagem->format('d/m/Y') }}@endif · R$ {{ number_format((float)$v->total,2,',','.') }}</div>
             <div class="flex gap-2 mt-1.5">
               <a href="{{ route('passagens.comprovante',$v) }}" target="_blank" class="btn btn-ghost btn-sm">Ver comprovante</a>
+              <button type="button" @click="delVenda('{{ route('atendimento.venda.destroy',[$sel,$v]) }}')" class="btn btn-ghost btn-sm !text-rose-500" title="Apagar esta venda">🗑️</button>
             </div>
           </div>
           @empty
@@ -253,7 +261,10 @@
           @endforelse
         </div>
         <div>
-          <div class="label mb-1">🔗 Links / pré-cadastros ({{ ($histLinks ?? collect())->count() }})</div>
+          <div class="flex items-center justify-between mb-1">
+            <div class="label !mb-0">🔗 Links / pré-cadastros ({{ ($histLinks ?? collect())->count() }})</div>
+            @if(auth()->user()->isAdmin() && ($histLinks ?? collect())->isNotEmpty())<button type="button" @click="delLinksTodos()" class="text-[11px] text-rose-500 hover:text-rose-700 underline">🗑️ apagar todos</button>@endif
+          </div>
           @forelse(($histLinks ?? collect()) as $al)
           @php $ad = $al->dados ?? []; $acls = $al->status==='pago' ? 'bg-emerald-50 border-emerald-200' : (in_array($al->status,['aguardando']) ? 'bg-amber-50 border-amber-200' : ($al->status==='expirado' ? 'bg-slate-100 border-slate-200' : 'bg-sky-50 border-sky-200'));
             $adet = trim(($ad['origem'] ?? '').' → '.($ad['destino'] ?? ''));
@@ -268,6 +279,7 @@
             <div class="flex flex-wrap gap-1.5 mt-1.5">
               @if(in_array($al->status, ['aguardando','cadastro']))<a href="{{ route('passagens.create', ['pre' => $al->id]) }}" class="btn btn-primary btn-sm">Finalizar →</a>@endif
               <a href="{{ route('auto.form', ['token' => $al->token]) }}" target="_blank" class="btn btn-ghost btn-sm">Ver link</a>
+              <button type="button" @click="delLink('{{ route('atendimento.link.destroy',[$sel,$al]) }}')" class="btn btn-ghost btn-sm !text-rose-500" title="Apagar este link">🗑️</button>
             </div>
           </div>
           @empty
@@ -420,6 +432,13 @@ function atd(id, ultimoId, vendaIni){
     },
     abrirVenda(){ if(!this.vendaSrc) this.vendaSrc=this.vendaUrl(); },
     focarPassageiro(){ this.$nextTick(()=>{ setTimeout(()=>{ var e=document.getElementById('secPassageiros'); if(e&&e.scrollIntoView){ try{ e.scrollIntoView({behavior:'smooth',block:'start'}); }catch(_){ e.scrollIntoView(); } } }, 90); }); },
+    _del(url){ return fetch(url,{method:'POST',headers:{'X-CSRF-TOKEN':FBRE.csrf,'Accept':'application/json'},credentials:'same-origin'}).catch(()=>{}); },
+    async delConversa(){ if(!confirm('Apagar esta conversa e todas as mensagens? Não dá pra desfazer.')) return; await this._del('{{ route('atendimento.conversa.destroy',$sel) }}'); window.location.href='{{ route('atendimento.index') }}'; },
+    async delConversasTodas(){ if(!confirm('APAGAR TODAS as conversas do atendimento? Remove tudo e não dá pra desfazer.')) return; if(!confirm('Tem certeza mesmo? Isso apaga TODAS as conversas.')) return; await this._del('{{ route('atendimento.conversas.destroy-todas') }}'); window.location.href='{{ route('atendimento.index') }}'; },
+    async delVenda(url){ if(!confirm('Apagar esta venda? Remove a passagem e os pagamentos dela. Não dá pra desfazer.')) return; await this._del(url); window.location.reload(); },
+    async delVendasTodas(){ if(!confirm('APAGAR TODAS as vendas deste número? Remove as passagens e os pagamentos. Não dá pra desfazer.')) return; await this._del('{{ route('atendimento.vendas.destroy-todas',$sel) }}'); window.location.reload(); },
+    async delLink(url){ if(!confirm('Apagar este link / pré-cadastro?')) return; await this._del(url); window.location.reload(); },
+    async delLinksTodos(){ if(!confirm('APAGAR TODOS os links deste número?')) return; await this._del('{{ route('atendimento.links.destroy-todos',$sel) }}'); window.location.reload(); },
 
     async puxar(){
       try{
@@ -461,6 +480,11 @@ function atd(id, ultimoId, vendaIni){
 @endif
 @endif
 <script>
+window.atdApagarTodasConversas = function(){
+  if(!confirm('APAGAR TODAS as conversas do atendimento? Remove tudo e não dá pra desfazer.')) return;
+  if(!confirm('Tem certeza mesmo? Isso apaga TODAS as conversas.')) return;
+  fetch('{{ route('atendimento.conversas.destroy-todas') }}',{method:'POST',headers:{'X-CSRF-TOKEN':(window.FBRE&&FBRE.csrf)||'','Accept':'application/json'},credentials:'same-origin'}).catch(function(){}).finally(function(){ window.location.href='{{ route('atendimento.index') }}'; });
+};
 (function(){
   var last = null, lastHash = null;
   var banner = document.getElementById('alertaAtend');
