@@ -46,7 +46,7 @@
             <td class="p-2 whitespace-nowrap">{{ $p->numero }}</td>
             <td class="p-2 truncate">{{ $p->comprador_nome ?? '—' }}</td>
             <td class="p-2 whitespace-nowrap text-slate-500">{{ $p->origem }} → {{ $p->destino }}</td>
-            <td class="p-2 whitespace-nowrap text-slate-500">{{ $p->data_viagem ? \Illuminate\Support\Carbon::parse($p->data_viagem)->format('d/m/Y') : '—' }}</td>
+            <td class="p-2 whitespace-nowrap text-slate-500">{{ $p->data_viagem ? \Illuminate\Support\Carbon::parse($p->data_viagem)->format('d/m/Y') : '—' }}@if($p->data_alterada)<span class="ml-1 inline-block rounded px-1 text-[10px] font-bold bg-amber-100 text-amber-700" title="A data desta passagem foi alterada pelo operador">⚠ data alterada</span>@endif</td>
             <td class="p-2 text-right whitespace-nowrap">R$ {{ number_format($p->total,2,',','.') }}</td>
           </tr>
           @empty

@@ -468,6 +468,7 @@ class PassagemController extends Controller
             'rota_id' => 'nullable|integer',
             'viagem_id' => 'nullable|integer',
             'data_viagem' => 'nullable|date',
+            'data_alterada' => 'nullable|boolean',
             'comprador_nome' => 'nullable|string|max:120',
             'comprador_telefone' => 'nullable|string|max:30',
             'comprador_documento' => 'nullable|string|max:20',
@@ -517,6 +518,7 @@ class PassagemController extends Controller
             'rota_id' => 'nullable|integer',
             'viagem_id' => 'nullable|integer',
             'data_viagem' => 'nullable|date',
+            'data_alterada' => 'nullable|boolean',
             'comprador_nome' => 'nullable|string|max:120',
             'comprador_telefone' => 'nullable|string|max:30',
             'comprador_documento' => 'nullable|string|max:20',
@@ -772,6 +774,7 @@ class PassagemController extends Controller
             'viagem_id' => 'nullable|integer',
             'rota_id' => 'nullable|integer',
             'data_viagem' => 'nullable|date',
+            'data_alterada' => 'nullable|boolean',
             'origem' => 'nullable|string|max:80',
             'destino' => 'nullable|string|max:80',
             'poltronas' => 'nullable|array',
@@ -1678,6 +1681,7 @@ class PassagemController extends Controller
             'ids.*' => 'integer',
             'embarcacao_id' => 'nullable|integer',
             'data_viagem' => 'nullable|date',
+            'data_alterada' => 'nullable|boolean',
             'origem' => 'nullable|string|max:120',
             'destino' => 'nullable|string|max:120',
             'forma' => 'nullable|in:avista,areceber,faturado,online',
@@ -2118,6 +2122,7 @@ class PassagemController extends Controller
         $data = $request->validate([
             'embarcacao_id' => 'required|integer',
             'data_viagem' => 'nullable|date',
+            'data_alterada' => 'nullable|boolean',
             'motivo' => 'nullable|string|max:120',
             'poltronas' => 'required|array|min:1',
             'poltronas.*' => 'string|max:10',
@@ -2325,6 +2330,7 @@ class PassagemController extends Controller
         $data = $request->validate([
             'embarcacao_id' => 'required|integer|exists:embarcacoes,id',
             'data_viagem' => 'nullable|date',
+            'data_alterada' => 'nullable|boolean',
             'motivo' => 'nullable|string|max:300',
             'poltronas' => 'nullable|array',
         ]);

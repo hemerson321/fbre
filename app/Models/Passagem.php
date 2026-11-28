@@ -22,6 +22,7 @@ class Passagem extends Model
         'transferida' => 'boolean',
         'origem_offline' => 'boolean',
         'data_viagem' => 'date',
+        'data_alterada' => 'boolean',
         'embarcou_em' => 'datetime',
         'criada_no_aparelho_em' => 'datetime',
         'subtotal' => 'decimal:2',

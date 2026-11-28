@@ -617,6 +617,7 @@
         return {
           origem:this.origemSel, destino:this.destinoSel,
           embarcacao_id:this.embarcacaoSel||null, rota_id:this.rotaId||null, data_viagem:this.viagemData||null,
+          data_alterada:!!this.dataAlterada,
           comprador_nome:this.compradorNome||null, comprador_telefone:this.compradorTel||null, comprador_documento:this.compradorDoc||null,
           forma:this.forma, parcelas:((this.metodosAtivos.includes('credito') && this.credParcel)?(Number(this.parcelas)||1):1), desconto:Number(this.desconto)||0, observacao:this.observacao||null,
           agente_id:(this.tipoPag==='agente' && this.agenteId)?Number(this.agenteId):null, agente_acerto:(this.tipoPag==='agente' && this.agenteAcerto)?1:0,
