@@ -82,6 +82,7 @@
           <div class="font-extrabold truncate leading-tight">{{ $sel->nomeExibicao() }}</div>
           <div class="text-xs text-slate-500 truncate">{{ $sel->cliente_telefone }} · <span class="font-semibold text-{{ $sel->cor() }}-600">{{ $sel->statusLabel() }}</span>{{ $sel->atendente ? ' · '.$sel->atendente->name : '' }}</div>
         </div>
+        <button type="button" @click="histOpen=true" class="btn btn-ghost btn-sm shrink-0" title="Histórico deste cliente (vendas e links)">📋</button>
         <button type="button" @click="painel=!painel" class="lg:hidden btn btn-ghost btn-sm shrink-0" title="Ferramentas">🧰</button>
         @if($sel->status!=='humano')
         <form method="post" action="{{ route('atendimento.assumir',$sel) }}" class="shrink-0">@csrf<button class="btn btn-primary btn-sm">Assumir</button></form>
@@ -89,6 +90,61 @@
         <form method="post" action="{{ route('atendimento.reiniciar',$sel) }}" onsubmit="return confirm('Reiniciar a sessão? O agente atende como novo.')" class="shrink-0">@csrf<button class="btn btn-ghost btn-sm" title="Agente esquece o histórico">🔄</button></form>
         <form method="post" action="{{ route('atendimento.fechar',$sel) }}" onsubmit="return confirm('Finalizar o pedido? A conversa é encerrada.')" class="shrink-0">@csrf<button class="btn btn-primary btn-sm" style="background:var(--cor2)">✅ Finalizar</button></form>
       </header>
+
+      {{-- MODAL: histórico do cliente (vendas + links) --}}
+      <div x-show="histOpen" x-cloak @keydown.escape.window="histOpen=false" class="fixed inset-0 z-50 flex items-end sm:items-center justify-center">
+        <div class="absolute inset-0 bg-black/40" @click="histOpen=false"></div>
+        <div class="relative bg-white w-full sm:max-w-lg sm:rounded-2xl rounded-t-2xl shadow-xl max-h-[85vh] flex flex-col">
+          <div class="flex items-center justify-between px-4 py-3 border-b">
+            <div class="font-extrabold text-sm">📋 Histórico de {{ $sel->nomeExibicao() }}<div class="text-[11px] font-normal text-slate-400">{{ $sel->cliente_telefone }}</div></div>
+            <button type="button" @click="histOpen=false" class="btn btn-ghost btn-sm">✕</button>
+          </div>
+          <div class="overflow-y-auto atd-scroll p-3 space-y-3">
+            {{-- vendas concluídas --}}
+            <div>
+              <div class="label mb-1">🎫 Vendas ({{ ($histVendas ?? collect())->count() }})</div>
+              @forelse(($histVendas ?? collect()) as $v)
+              @php $vcls = $v->cancelada ? 'bg-slate-100 border-slate-200' : (($v->status_pagamento ?? '')==='pago' ? 'bg-emerald-50 border-emerald-200' : 'bg-amber-50 border-amber-200'); @endphp
+              <div class="rounded-xl border px-3 py-2 mb-1.5 {{ $vcls }}">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-bold text-[13px]">nº {{ $v->numeroFormatado() }}</span>
+                  <span class="text-[11px] text-slate-500">{{ $v->statusTexto() }}</span>
+                </div>
+                <div class="text-[12px] text-slate-600 mt-0.5">{{ $v->origem }} → {{ $v->destino }}@if($v->data_viagem) · {{ $v->data_viagem->format('d/m/Y') }}@endif · R$ {{ number_format((float)$v->total,2,',','.') }}</div>
+                <div class="flex gap-2 mt-1.5">
+                  <a href="{{ route('passagens.comprovante',$v) }}" target="_blank" class="btn btn-ghost btn-sm">Ver comprovante</a>
+                </div>
+              </div>
+              @empty
+              <div class="text-[12px] text-slate-400 px-1 pb-1">Nenhuma venda registrada para este número.</div>
+              @endforelse
+            </div>
+            {{-- links / pré-cadastros --}}
+            <div>
+              <div class="label mb-1">🔗 Links / pré-cadastros ({{ ($histLinks ?? collect())->count() }})</div>
+              @forelse(($histLinks ?? collect()) as $al)
+              @php $ad = $al->dados ?? []; $acls = $al->status==='pago' ? 'bg-emerald-50 border-emerald-200' : (in_array($al->status,['aguardando']) ? 'bg-amber-50 border-amber-200' : ($al->status==='expirado' ? 'bg-slate-100 border-slate-200' : 'bg-sky-50 border-sky-200'));
+                $adet = trim(($ad['origem'] ?? '').' → '.($ad['destino'] ?? ''));
+                if(!empty($ad['data'])) { $adet .= ' · '.\Illuminate\Support\Carbon::parse($ad['data'])->format('d/m/Y'); }
+                $adet .= ' · '.count($ad['passageiros'] ?? []).' pax'; @endphp
+              <div class="rounded-xl border px-3 py-2 mb-1.5 {{ $acls }}">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-bold text-[13px]">{{ $al->statusLabel() }}</span>
+                  <span class="text-[11px] text-slate-400">{{ $al->created_at->format('d/m H:i') }}</span>
+                </div>
+                @if($ad)<div class="text-[12px] text-slate-600 mt-0.5">{{ $adet }}</div>@endif
+                <div class="flex flex-wrap gap-1.5 mt-1.5">
+                  @if(in_array($al->status, ['aguardando','cadastro']))<a href="{{ route('passagens.create', ['pre' => $al->id]) }}" class="btn btn-primary btn-sm">Finalizar →</a>@endif
+                  <a href="{{ route('auto.form', ['token' => $al->token]) }}" target="_blank" class="btn btn-ghost btn-sm">Ver link</a>
+                </div>
+              </div>
+              @empty
+              <div class="text-[12px] text-slate-400 px-1">Nenhum link gerado para este número.</div>
+              @endforelse
+            </div>
+          </div>
+        </div>
+      </div>
 
       {{-- venda ao vivo (faixa fina) --}}
       <div x-show="venda && (venda.origem || venda.destino || (venda.poltronas&&venda.poltronas.length))" x-cloak class="px-3 py-1.5 border-b bg-cyan-50/80 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-slate-700">
@@ -214,13 +270,11 @@
           <a :href="vendaUrl()" target="_blank" class="text-xs text-slate-500 underline">tela cheia ↗</a>
         </div>
         <div class="flex-1 min-h-0 relative">
+          {{-- texto de fundo (fica ATRÁS do iframe; o iframe cobre quando pinta) --}}
+          <div class="absolute inset-0 flex items-center justify-center text-slate-300 text-sm pointer-events-none">carregando venda…</div>
           <template x-if="vendaSrc">
-            <iframe :src="vendaSrc" @load="vendaLoaded=true" class="absolute inset-0 w-full h-full border-0"></iframe>
+            <iframe :src="vendaSrc" class="absolute inset-0 w-full h-full border-0 bg-white"></iframe>
           </template>
-          <div x-show="!vendaLoaded" class="absolute inset-0 flex flex-col items-center justify-center gap-2 text-slate-400 text-sm bg-white">
-            <svg class="animate-spin w-6 h-6 text-slate-300" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3" opacity=".25"/><path d="M12 2a10 10 0 0 1 10 10" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
-            <div>Carregando venda…</div>
-          </div>
         </div>
       </div>
 
@@ -341,7 +395,7 @@ function atd(id, ultimoId, vendaIni){
     catSel: '',
     busca: '',
     vendaSrc: '',
-    vendaLoaded: false,
+    histOpen: false,
 
     init(){ this.rolar(); this.timer = setInterval(()=>this.puxar(), 4000); },
 
@@ -401,7 +455,7 @@ function atd(id, ultimoId, vendaIni){
       @endif
       var v=this.venda||{}; var q=new URLSearchParams(); if(v.origem)q.set('origem',v.origem); if(v.destino)q.set('destino',v.destino); if(v.data)q.set('data',v.data); if(v.poltronas&&v.poltronas.length)q.set('poltrona',v.poltronas[0]); if(v.cliente)q.set('nome',v.cliente); q.set('tel','{{ $sel->cliente_telefone }}'); q.set('embed','1'); return '{{ route('passagens.create') }}?'+q.toString();
     },
-    abrirVenda(){ if(!this.vendaSrc) this.vendaSrc=this.vendaUrl(); this.vendaLoaded=false; clearTimeout(this._vt); this._vt=setTimeout(()=>{ this.vendaLoaded=true; }, 1500); },
+    abrirVenda(){ if(!this.vendaSrc) this.vendaSrc=this.vendaUrl(); },
 
     async puxar(){
       try{

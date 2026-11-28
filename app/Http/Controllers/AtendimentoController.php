@@ -66,6 +66,20 @@ class AtendimentoController extends Controller
             'etiquetasTodas' => \App\Models\AtendEtiqueta::orderBy('nome')->get(),
             'agendadasConv' => \App\Models\AtendAgendada::where('conversa_id', $conversa->id)->where('status', 'pendente')->orderBy('enviar_em')->get(),
             'autoLinks' => \App\Models\AutoLink::where('conversa_id', $conversa->id)->orderByDesc('id')->limit(5)->get(),
+            'histVendas' => (function () use ($conversa) {
+                $fone = preg_replace('/\D/', '', (string) $conversa->cliente_telefone);
+                $f8 = $fone !== '' ? substr($fone, -8) : '';
+                if ($f8 === '') return collect();
+                return \App\Models\Passagem::where('comprador_telefone', 'like', "%$f8%")->orderByDesc('id')->limit(40)->get();
+            })(),
+            'histLinks' => (function () use ($conversa) {
+                $fone = preg_replace('/\D/', '', (string) $conversa->cliente_telefone);
+                $f8 = $fone !== '' ? substr($fone, -8) : '';
+                $q = \App\Models\AutoLink::query();
+                if ($f8 !== '') { $q->where(function ($w) use ($conversa, $f8) { $w->where('conversa_id', $conversa->id)->orWhereHas('conversa', fn ($c) => $c->where('cliente_telefone', 'like', "%$f8%")); }); }
+                else { $q->where('conversa_id', $conversa->id); }
+                return $q->orderByDesc('id')->limit(40)->get();
+            })(),
         ]);
     }
 
