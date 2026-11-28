@@ -121,7 +121,7 @@
               this.$nextTick(()=>{
                 if(pf.data){ this.viagemData=pf.data; if(typeof this.resolverLinha==='function') this.resolverLinha(); }
                 if(Array.isArray(pf.passageiros) && pf.passageiros.length){
-                  this.passageiros = pf.passageiros.map((px)=>{ var b=this.novoPax(); b.nome=px.nome||''; b.documento=px.documento||''; if(px.doc_tipo) b.doc_tipo=px.doc_tipo; b.nascimento=px.nascimento||''; if(px.poltrona) b.poltrona=px.poltrona; if(b.nascimento && typeof this.aplicarIdade==='function') this.aplicarIdade(b); return b; });
+                  this.passageiros = pf.passageiros.map((px)=>{ var b=this.novoPax(); b.nome=px.nome||''; b.documento=px.documento||''; if(px.doc_tipo) b.doc_tipo=px.doc_tipo; b.nascimento=px.nascimento||''; if(b.nascimento){ try{ b.nasc_br=this.isoToBr(b.nascimento); }catch(e){} } if(px.sexo) b.sexo=px.sexo; if(px.telefone) b.telefone=px.telefone; if(px.poltrona) b.poltrona=px.poltrona; if(b.nascimento && typeof this.aplicarIdade==='function') this.aplicarIdade(b); return b; });
                 } else if(pf.nome && this.passageiros && this.passageiros[0]){ this.passageiros[0].nome=pf.nome; }
                 // recalcula o valor dos passageiros recém-montados (origem/destino já estão setados)
                 this.$nextTick(()=>{ if(typeof this.aplicarPreco==='function') this.aplicarPreco(); });

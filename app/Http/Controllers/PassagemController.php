@@ -164,14 +164,15 @@ class PassagemController extends Controller
                 $d = $al->dados ?? [];
                 $pols = (array) ($d['poltronas'] ?? []);
                 $emb = Embarcacao::where('nome', (string) ($d['lancha'] ?? ''))->first();
+                $foneConv = (function ($t) { $t = preg_replace('/\D/', '', (string) $t); if (strlen($t) >= 12 && str_starts_with($t, '55')) $t = substr($t, 2); return $t; })($al->conversa?->cliente_telefone);
                 $prefill = [
                     'origem' => (string) ($d['origem'] ?? ''),
                     'destino' => (string) ($d['destino'] ?? ''),
                     'data' => $d['data'] ?? null,
                     'embarcacao_id' => $emb?->id,
                     'auto_link_id' => $al->id,
-                    'passageiros' => array_values(array_map(function ($px, $i) use ($pols) {
-                        return ['nome' => $px['nome'] ?? '', 'documento' => $px['documento'] ?? '', 'doc_tipo' => $px['doc_tipo'] ?? '', 'nascimento' => $px['nascimento'] ?? '', 'poltrona' => $pols[$i] ?? ''];
+                    'passageiros' => array_values(array_map(function ($px, $i) use ($pols, $foneConv) {
+                        return ['nome' => $px['nome'] ?? '', 'documento' => $px['documento'] ?? '', 'doc_tipo' => $px['doc_tipo'] ?? '', 'nascimento' => $px['nascimento'] ?? '', 'sexo' => $px['sexo'] ?? '', 'telefone' => $i === 0 ? $foneConv : '', 'poltrona' => $pols[$i] ?? ''];
                     }, (array) ($d['passageiros'] ?? []), array_keys((array) ($d['passageiros'] ?? [])))),
                 ];
             }

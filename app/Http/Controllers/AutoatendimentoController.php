@@ -298,6 +298,7 @@ class AutoatendimentoController extends Controller
             'passageiros.*.nome' => 'required|string|max:120',
             'passageiros.*.cpf' => 'required|string|max:25',
             'passageiros.*.doc_tipo' => 'nullable|string|max:20',
+            'passageiros.*.sexo' => 'nullable|in:M,F',
             'passageiros.*.nascimento' => 'required|date',
             'passageiros.*.poltrona' => 'nullable|string|max:10',
         ]);
@@ -355,6 +356,7 @@ class AutoatendimentoController extends Controller
             'nome' => trim((string) $px['nome']),
             'documento' => trim((string) ($px['cpf'] ?? '')) ?: null,
             'doc_tipo' => trim((string) ($px['doc_tipo'] ?? '')) ?: null,
+            'sexo' => in_array(($px['sexo'] ?? ''), ['M', 'F'], true) ? $px['sexo'] : null,
             'nascimento' => trim((string) ($px['nascimento'] ?? '')) ?: null,
         ], $data['passageiros']);
 
@@ -380,7 +382,7 @@ class AutoatendimentoController extends Controller
                 $doc = trim((string) ($px['doc_tipo'] ?? '').' '.(string) ($px['documento'] ?? ''));
                 $nasc = ! empty($px['nascimento']) ? \Carbon\Carbon::parse($px['nascimento'])->format('d/m/Y') : '';
                 $pol = $pedidas[$i] ?? '';
-                $linhasPax[] = '• '.(($px['nome'] ?? '') ?: ('Passageiro '.($i + 1))).($doc !== '' ? ' — '.$doc : '').($nasc !== '' ? ' · nasc '.$nasc : '').($pol ? ' · poltrona '.$pol : '');
+                $linhasPax[] = '• '.(($px['nome'] ?? '') ?: ('Passageiro '.($i + 1))).($doc !== '' ? ' — '.$doc : '').($nasc !== '' ? ' · nasc '.$nasc : '').((($px['sexo'] ?? '') === 'M') ? ' · masc.' : ((($px['sexo'] ?? '') === 'F') ? ' · fem.' : '')).($pol ? ' · poltrona '.$pol : '');
             }
             $dataFmt = $dataV ? $dataV->format('d/m/Y') : '';
             $resumoCad = "📋 *Cadastro do cliente:*\n".$origem.' → '.$destino.($dataFmt !== '' ? ' · '.$dataFmt : '').($lancha ? "\nLancha: ".$lancha : '')."\n".implode("\n", $linhasPax)."\nTotal: R$ ".number_format($total, 2, ',', '.');

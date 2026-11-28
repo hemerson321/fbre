@@ -103,9 +103,10 @@ class AtendimentoController extends Controller
         $d = $al->dados ?? [];
         $pols = array_values((array) ($d['poltronas'] ?? []));
         $emb = \App\Models\Embarcacao::where('nome', (string) ($d['lancha'] ?? ''))->first();
+        $foneConv = (function ($t) { $t = preg_replace('/\D/', '', (string) $t); if (strlen($t) >= 12 && str_starts_with($t, '55')) $t = substr($t, 2); return $t; })($conversa->cliente_telefone);
         $pax = [];
         foreach (array_values((array) ($d['passageiros'] ?? [])) as $i => $px) {
-            $pax[] = ['nome' => $px['nome'] ?? '', 'documento' => $px['documento'] ?? '', 'doc_tipo' => $px['doc_tipo'] ?? '', 'nascimento' => $px['nascimento'] ?? '', 'poltrona' => $pols[$i] ?? ''];
+            $pax[] = ['nome' => $px['nome'] ?? '', 'documento' => $px['documento'] ?? '', 'doc_tipo' => $px['doc_tipo'] ?? '', 'nascimento' => $px['nascimento'] ?? '', 'sexo' => $px['sexo'] ?? '', 'telefone' => $i === 0 ? $foneConv : '', 'poltrona' => $pols[$i] ?? ''];
         }
         return response()->json(['prefill' => [
             'origem' => (string) ($d['origem'] ?? ''), 'destino' => (string) ($d['destino'] ?? ''),

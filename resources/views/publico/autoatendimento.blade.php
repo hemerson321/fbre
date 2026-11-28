@@ -137,7 +137,7 @@ function markDoc(i,inp){const m=document.getElementById('dm'+i);if(!m)return;con
   else{m.innerHTML=String(v).trim().length>=3?'<span style="color:#667">documento registrado</span>':'<span style="color:#dc2626">documento muito curto</span>';}}
 let step=1, pickFor=0, mapa=null, calMonth=null;
 let sel={origem:'',destino:'',transporte:null,data:''};
-let pax=[{nome:'',doc:'CPF',cpf:'',nasc:'',seat:''}];
+let pax=[{nome:'',doc:'CPF',cpf:'',nasc:'',sexo:'',seat:''}];
 
 const el=id=>document.getElementById(id);
 function setStep(n){step=n;['s1','s2','s3'].forEach((id,i)=>el(id).classList.toggle('on',i<n));render();window.scrollTo(0,0);}
@@ -234,6 +234,9 @@ function render2(){
       <div class="gap"></div>
       <label class="minilbl">Data de nascimento</label>
       <input class="fld" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" value="${p.nasc}" oninput="pax[${i}].nasc=this.value=fmtData(this.value)">
+      <div class="gap"></div>
+      <label class="minilbl">Sexo</label>
+      <select class="fld" onchange="pax[${i}].sexo=this.value"><option value="">Selecione…</option><option value="M" ${p.sexo==='M'?'selected':''}>Masculino</option><option value="F" ${p.sexo==='F'?'selected':''}>Feminino</option></select>
       ${(pol&&CLIENTE_POL)?`<div class="gap"></div><button class="seatbtn ${p.seat?'has':''}" onclick="openSeat(${i})">${p.seat?('Poltrona '+p.seat+' ✓'):'Escolher poltrona'}</button>`:''}
     </div>`).join('')}
     <button class="add" onclick="addPax()">+ Adicionar passageiro</button>
@@ -241,13 +244,14 @@ function render2(){
     <button class="btn" onclick="go3()">Continuar →</button>
     <button class="btn ghost" onclick="setStep(1)">← Voltar</button>`;
 }
-function addPax(){pax.push({nome:'',doc:'CPF',cpf:'',nasc:'',seat:''});render2();}
+function addPax(){pax.push({nome:'',doc:'CPF',cpf:'',nasc:'',sexo:'',seat:''});render2();}
 function delPax(i){pax.splice(i,1);render2();}
 function go3(){
   for(const p of pax){
     if(!p.nome.trim()) return showErr('erro2','Preencha o nome de todos os passageiros.');
     if(!docOk(p.cpf,p.doc)) return showErr('erro2', (p.doc||'CPF')==='CPF' ? 'CPF inválido. Confira o número.' : 'Preencha o número do documento.');
     if(!dataBrOk(p.nasc)) return showErr('erro2','Data de nascimento inválida. Use dd/mm/aaaa.');
+    if(!p.sexo) return showErr('erro2','Selecione o sexo de todos os passageiros.');
   }
   if(sel.transporte.poltrona && CLIENTE_POL){ for(const p of pax){ if(!p.seat){return showErr('erro2','Escolha a poltrona de cada passageiro.');} } }
   setStep(3);
@@ -296,7 +300,7 @@ async function finalizar(){
   const b=el('bfin'); b.disabled=true; b.textContent='Gerando…';
   try{
     const body={origem:sel.origem,destino:sel.destino,data:sel.data,lancha:sel.transporte.nome,
-      passageiros:pax.map(p=>({nome:p.nome,doc_tipo:p.doc,cpf:p.cpf,nascimento:brToIso(p.nasc),poltrona:p.seat}))};
+      passageiros:pax.map(p=>({nome:p.nome,doc_tipo:p.doc,cpf:p.cpf,nascimento:brToIso(p.nasc),sexo:p.sexo,poltrona:p.seat}))};
     const r=await fetch(URL_FIN,{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-TOKEN':CSRF},body:JSON.stringify(body)});
     const j=await r.json();
     if(!j.ok){ b.disabled=false; b.textContent='Finalizar e gerar PIX'; return showErr('erro3',j.erro||'Não consegui finalizar.'); }
