@@ -148,6 +148,18 @@ class AutoatendimentoController extends Controller
                 $paradas = $rota->paradas->values();
                 $emb = $rota->embarcacao;
                 if (! $emb) continue;
+                $fixasDatas = null;
+                $fixas = $rota->datasFixasAtivas();
+                if ($fixas !== null) {
+                    $fixasDatas = [];
+                    $hoje = now()->toDateString();
+                    $dc = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+                    foreach ($fixas as $iso) {
+                        if ($iso < $hoje) continue;
+                        $cc = \Carbon\Carbon::parse($iso);
+                        $fixasDatas[] = ['iso' => $cc->format('Y-m-d'), 'label' => $dc[$cc->dayOfWeek].' '.$cc->format('d/m/Y')];
+                    }
+                }
                 for ($i = 0; $i < $paradas->count(); $i++) {
                     for ($j = $i + 1; $j < $paradas->count(); $j++) {
                         $o = (string) $paradas[$i]->localidade;
@@ -155,7 +167,7 @@ class AutoatendimentoController extends Controller
                         if ($o === '' || $d === '') continue;
                         $pre = $precos[$o.'|'.$d] ?? $precos[$d.'|'.$o] ?? null;
                         $valor = $pre ? (float) $pre->passagem + ($usaTaxa ? (float) $pre->taxa_embarque : 0) : 0.0;
-                        $datas = $this->proximasDatas($paradas[$i]->dia_semana, $paradas[$i]->hora);
+                        $datas = $fixasDatas ?? $this->proximasDatas($paradas[$i]->dia_semana, $paradas[$i]->hora);
                         $key = $o.'|'.$d;
                         if (! isset($mapa[$key])) $mapa[$key] = ['origem' => $o, 'destino' => $d, 'transportes' => []];
                         $mapa[$key]['transportes'][] = [

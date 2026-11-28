@@ -1,6 +1,6 @@
 @php $edit = (bool) $rota; @endphp
 <form method="post" action="{{ $edit ? route('admin.rotas.update',$rota) : route('admin.rotas.store') }}"
-      x-data="rotaForm({{ $edit ? $rota->paradas->map(fn($p)=>['localidade'=>$p->localidade,'dia_semana'=>$p->dia_semana,'hora'=>$p->hora? substr($p->hora,0,5):''])->toJson() : '[]' }}, @js($trechoPrecosMapa ?? []), @js(($tiposPassageiro ?? collect())->map(fn($t)=>['id'=>$t->id,'nome'=>$t->nome,'cor'=>$t->cor ?: '#2563eb','modo'=>$t->modo ?: 'valor','percentual'=>(int)$t->percentual,'tarifa_padrao'=>(float)$t->tarifa_padrao,'alimentacao_padrao'=>(float)$t->alimentacao_padrao,'eh_normal'=>(bool)$t->eh_normal,'pct_sobre'=>$t->pct_sobre ?: 'tarifa'])->values()), @js(['alim'=>($usaAlimentacao ?? true), 'tarifa'=>($usaTarifaTransporte ?? true), 'desc'=>($usaDescontoTabela ?? true)]))" x-init="$nextTick(()=>{ if(window.Sortable && $refs.paradasList) Sortable.create($refs.paradasList, { handle:'.drag-handle', draggable:'[data-pid]', animation:150, onEnd:(e)=>{ if(e.oldIndex===e.newIndex) return; const rows=[...$refs.paradasList.querySelectorAll('[data-pid]')]; const byId={}; paradas.forEach(p=>byId[String(p._id)]=p); const novo=rows.map(r=>byId[r.getAttribute('data-pid')]).filter(Boolean); if(novo.length!==paradas.length) return; paradas.splice(0, paradas.length); $nextTick(()=>{ novo.forEach(p=>paradas.push(p)); }); } }); })" class="space-y-3">
+      x-data="rotaForm({{ $edit ? $rota->paradas->map(fn($p)=>['localidade'=>$p->localidade,'dia_semana'=>$p->dia_semana,'hora'=>$p->hora? substr($p->hora,0,5):''])->toJson() : '[]' }}, @js($trechoPrecosMapa ?? []), @js(($tiposPassageiro ?? collect())->map(fn($t)=>['id'=>$t->id,'nome'=>$t->nome,'cor'=>$t->cor ?: '#2563eb','modo'=>$t->modo ?: 'valor','percentual'=>(int)$t->percentual,'tarifa_padrao'=>(float)$t->tarifa_padrao,'alimentacao_padrao'=>(float)$t->alimentacao_padrao,'eh_normal'=>(bool)$t->eh_normal,'pct_sobre'=>$t->pct_sobre ?: 'tarifa'])->values()), @js(['alim'=>($usaAlimentacao ?? true), 'tarifa'=>($usaTarifaTransporte ?? true), 'desc'=>($usaDescontoTabela ?? true)]), @js(['ativo'=>$edit && $rota->datas_fixas_ativo, 'auto'=>$edit && $rota->datas_fixas_auto, 'datas'=>$edit ? ($rota->datas_fixas ?? []) : []]))" x-init="$nextTick(()=>{ if(window.Sortable && $refs.paradasList) Sortable.create($refs.paradasList, { handle:'.drag-handle', draggable:'[data-pid]', animation:150, onEnd:(e)=>{ if(e.oldIndex===e.newIndex) return; const rows=[...$refs.paradasList.querySelectorAll('[data-pid]')]; const byId={}; paradas.forEach(p=>byId[String(p._id)]=p); const novo=rows.map(r=>byId[r.getAttribute('data-pid')]).filter(Boolean); if(novo.length!==paradas.length) return; paradas.splice(0, paradas.length); $nextTick(()=>{ novo.forEach(p=>paradas.push(p)); }); } }); })" class="space-y-3">
 @csrf @if($edit) @method('PUT') @endif
 <div class="grid sm:grid-cols-2 gap-3">
   <div><label class="label">Nome da rota</label><input name="nome" class="input" required value="{{ $edit ? $rota->nome : '' }}" placeholder="Ex.: Linha Tefé"></div>
@@ -43,6 +43,35 @@
   </div>
   <datalist id="locais">@foreach($localidades as $l)<option value="{{ $l }}">@endforeach</datalist>
   <p class="text-xs text-slate-400 mt-1">A 1ª parada define quando a viagem começa. Os trechos e preços valem no <b>sentido das paradas</b> (de cima para baixo). Para a volta, cadastre outra rota na ordem inversa.</p>
+</div>
+
+<div class="border rounded-xl p-3" :class="dfAtivo ? 'bg-amber-50 border-amber-300' : 'bg-slate-50 border-slate-200'">
+  <label class="flex items-center gap-2 font-bold text-sm">
+    <input type="checkbox" name="datas_fixas_ativo" value="1" x-model="dfAtivo" class="w-5 h-5 rounded">
+    📌 Datas fixas (temporário) — ignora o padrão da semana
+  </label>
+  <p class="text-[11px] text-slate-500 mt-1">Ligado: a rota passa a viajar <b>só nas datas abaixo</b> (venda, autoatendimento e agente). Desligado: volta ao padrão da semana (as datas ficam guardadas).</p>
+  <div x-show="dfAtivo" x-cloak class="mt-2 space-y-2">
+    <div class="flex items-end gap-2 flex-wrap">
+      <div><label class="text-[11px] text-slate-500 block">Adicionar data</label><input type="date" x-model="dfNova" class="input !min-h-[38px]"></div>
+      <button type="button" class="btn btn-ghost btn-sm" @click="addDataFixa()">＋ adicionar</button>
+    </div>
+    <div class="flex flex-wrap gap-1.5">
+      <template x-for="(d,i) in datasFixas" :key="d">
+        <span class="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-white px-2 py-1 text-sm">
+          <span x-text="fmtDataBr(d)"></span>
+          <button type="button" @click="rmDataFixa(i)" class="text-red-500 font-bold leading-none">×</button>
+          <input type="hidden" name="datas_fixas[]" :value="d">
+        </span>
+      </template>
+      <span x-show="!datasFixas.length" class="text-[12px] text-slate-400">nenhuma data adicionada</span>
+    </div>
+    <label class="flex items-center gap-2 text-sm">
+      <input type="checkbox" name="datas_fixas_auto" value="1" x-model="dfAuto" class="w-4 h-4 rounded">
+      Voltar ao padrão da semana <b>automaticamente</b> depois da última data fixa
+    </label>
+    <p class="text-[11px] text-slate-400">Desmarcado = fica nas datas fixas até você desligar na mão.</p>
+  </div>
 </div>
 <div x-show="trechos.length" x-cloak class="border-t pt-3">
   <label class="label">Preços das passagens (por trecho e por tipo)</label>
@@ -148,12 +177,18 @@
 @once
 @push('scripts')
 <script>
-function rotaForm(paradas, precos, tipos, flags){
+function rotaForm(paradas, precos, tipos, flags, df){
   let _uid = 0; const nid = () => ++_uid;
   const p = (paradas && paradas.length) ? paradas : [{localidade:'',dia_semana:'',hora:''},{localidade:'',dia_semana:'',hora:''}];
   const first = p[0] || {};
   return {
     movDia: (first.dia_semana??'')+'', movHora: first.hora||'',
+    dfAtivo: !!(df && df.ativo), dfAuto: !!(df && df.auto),
+    datasFixas: (df && df.datas ? df.datas.map(d=>String(d).slice(0,10)) : []),
+    dfNova: '',
+    addDataFixa(){ const d=(this.dfNova||'').slice(0,10); if(d && !this.datasFixas.includes(d)){ this.datasFixas.push(d); this.datasFixas.sort(); } this.dfNova=''; },
+    rmDataFixa(i){ this.datasFixas.splice(i,1); },
+    fmtDataBr(iso){ const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(iso); return m?(m[3]+'/'+m[2]+'/'+m[1]):iso; },
     paradas: p.map(x=>({_id:nid(), localidade:x.localidade||'', dia_semana:(x.dia_semana??'')+'', hora:x.hora||''})),
     precos: Object.assign({}, precos||{}),
     tipos: (tipos||[]).map(t=>({...t})),

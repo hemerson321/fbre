@@ -134,10 +134,22 @@ class RotaController extends Controller
         return back()->with('ok', "Importado: {$nE} embarcações novas, {$nR} rotas novas, {$nP} paradas.");
     }
 
+    protected function dadosDatasFixas(Request $request): array
+    {
+        $datas = array_values(array_unique(array_filter(array_map(fn ($d) => substr((string) $d, 0, 10), (array) $request->input('datas_fixas', [])))));
+        sort($datas);
+
+        return [
+            'datas_fixas' => $datas,
+            'datas_fixas_ativo' => (bool) $request->boolean('datas_fixas_ativo') && count($datas) > 0,
+            'datas_fixas_auto' => (bool) $request->boolean('datas_fixas_auto'),
+        ];
+    }
+
     public function store(Request $request)
     {
         $data = $this->validar($request);
-        $rota = Rota::create(['nome' => $data['nome'], 'embarcacao_id' => $data['embarcacao_id'] ?? null, 'descricao' => $data['descricao'] ?? null]);
+        $rota = Rota::create(['nome' => $data['nome'], 'embarcacao_id' => $data['embarcacao_id'] ?? null, 'descricao' => $data['descricao'] ?? null] + $this->dadosDatasFixas($request));
         $this->salvarParadas($rota, $data['paradas']);
         $this->salvarPrecos($data['precos'] ?? [], $data['paradas']);
         return back()->with('ok', "Rota {$rota->nome} criada.");
@@ -147,7 +159,7 @@ class RotaController extends Controller
     {
         abort_unless($rota->empresa_id === \App\Support\Tenant::id(), 404);
         $data = $this->validar($request);
-        $rota->update(['nome' => $data['nome'], 'embarcacao_id' => $data['embarcacao_id'] ?? null, 'descricao' => $data['descricao'] ?? null]);
+        $rota->update(['nome' => $data['nome'], 'embarcacao_id' => $data['embarcacao_id'] ?? null, 'descricao' => $data['descricao'] ?? null] + $this->dadosDatasFixas($request));
         $rota->paradas()->delete();
         $this->salvarParadas($rota, $data['paradas']);
         $this->salvarPrecos($data['precos'] ?? [], $data['paradas']);
@@ -204,6 +216,10 @@ class RotaController extends Controller
             'nome' => 'required|string|max:80',
             'embarcacao_id' => 'nullable|integer',
             'descricao' => 'nullable|string|max:255',
+            'datas_fixas' => 'nullable|array',
+            'datas_fixas.*' => 'date',
+            'datas_fixas_ativo' => 'nullable|boolean',
+            'datas_fixas_auto' => 'nullable|boolean',
             'paradas' => 'required|array|min:2',
             'paradas.*.localidade' => 'required|string|max:80',
             'paradas.*.dia_semana' => 'nullable|integer|between:0,6',

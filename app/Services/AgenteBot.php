@@ -545,7 +545,9 @@ class AgenteBot
             $linhas[] = "\nROTAS E SAÍDAS (use EXATAMENTE estes dias/horas — a saída de uma cidade é o dia e a hora da parada DELA; não use a de outra cidade/rota):";
             foreach ($rotas as $r) {
                 $lancha = $r->embarcacao?->nome ? strtoupper($r->embarcacao->nome).($r->embarcacao->usa_poltrona ? ' [poltrona]' : '') : 'LANCHA NÃO DEFINIDA';
-                $linhas[] = "- Rota ".$r->nome." (LANCHA: ".$lancha."):";
+                $fixas = $r->datasFixasAtivas();
+                $fixasTxt = $fixas ? implode(', ', array_map(fn ($iso) => \Carbon\Carbon::parse($iso)->format('d/m'), array_filter($fixas, fn ($iso) => $iso >= now()->toDateString()))) : null;
+                $linhas[] = "- Rota ".$r->nome." (LANCHA: ".$lancha.")".($fixasTxt ? " [DATAS FIXAS — só viaja nestas datas: ".$fixasTxt."]" : "").":";
                 foreach ($r->paradas as $pp) {
                     if ($pp->dia_semana === null) {
                         $linhas[] = "   • ".$pp->localidade.": sem dia/hora definido";
@@ -553,7 +555,7 @@ class AgenteBot
                     }
                     $diaN = \App\Models\Rota::DIAS[$pp->dia_semana] ?? '?';
                     $hora = $pp->hora ? substr($pp->hora, 0, 5) : '(hora não definida)';
-                    $prox = $this->proximasDatasDia((int) $pp->dia_semana, $meses, $pp->hora ? substr($pp->hora, 0, 5) : null);
+                    $prox = $fixasTxt ?? $this->proximasDatasDia((int) $pp->dia_semana, $meses, $pp->hora ? substr($pp->hora, 0, 5) : null);
                     $linhas[] = "   • ".$pp->localidade.": sai ".$diaN." ".$hora." pela lancha ".$lancha.($prox ? " — próximas: ".$prox : '');
                 }
             }

@@ -16,7 +16,18 @@ class Rota extends Model
 
     protected $table = 'rotas';
     protected $guarded = [];
-    protected $casts = ['ativo' => 'boolean'];
+    protected $casts = ['ativo' => 'boolean', 'datas_fixas' => 'array', 'datas_fixas_ativo' => 'boolean', 'datas_fixas_auto' => 'boolean'];
+
+    /** Datas fixas ativas (ISO) que substituem o padrão da semana, ou null se está no padrão. Com auto-voltar, expira após a última data. */
+    public function datasFixasAtivas(): ?array
+    {
+        if (! $this->datas_fixas_ativo) return null;
+        $datas = array_values(array_filter(array_map(fn ($d) => substr((string) $d, 0, 10), (array) ($this->datas_fixas ?? []))));
+        if (! $datas) return null;
+        sort($datas);
+        if ($this->datas_fixas_auto && end($datas) < now()->toDateString()) return null; // passou da última data fixa -> voltou ao padrão sozinho
+        return $datas;
+    }
 
     public const DIAS = [0 => 'Domingo', 1 => 'Segunda', 2 => 'Terça', 3 => 'Quarta', 4 => 'Quinta', 5 => 'Sexta', 6 => 'Sábado'];
     public const DIAS_CURTO = [0 => 'Dom', 1 => 'Seg', 2 => 'Ter', 3 => 'Qua', 4 => 'Qui', 5 => 'Sex', 6 => 'Sáb'];
