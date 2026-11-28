@@ -45,6 +45,10 @@
         <label class="label text-xs">Validade do link (horas)</label>
         <input type="number" name="autoatend_link_horas" min="1" max="72" class="input !min-h-[40px]" value="{{ $empresa->config('autoatend_link_horas', 1) }}">
       </div>
+      <label class="sm:col-span-2 flex items-start gap-2 text-sm font-semibold mt-1">
+        <input type="checkbox" name="autoatend_cliente_poltrona" value="1" @checked($empresa->config('autoatend_cliente_poltrona', true)) class="w-5 h-5 rounded mt-0.5 shrink-0">
+        <span>O próprio cliente escolhe a poltrona <span class="block font-normal text-xs text-slate-500">Marcado: o cliente vê o mapa e escolhe. Desmarcado: o sistema reserva automático e o operador ajusta/valida (bom pra PIX estático).</span></span>
+      </label>
     </div>
   </div>
   <label class="sm:col-span-2 flex items-start gap-2 py-1.5 cursor-pointer border rounded-lg px-3 bg-slate-50">

@@ -193,7 +193,8 @@ class AutoatendimentoController extends Controller
             'lancha' => 'nullable|string',
             'passageiros' => 'required|array|min:1',
             'passageiros.*.nome' => 'required|string|max:120',
-            'passageiros.*.cpf' => 'nullable|string|max:20',
+            'passageiros.*.cpf' => 'required|string|max:25',
+            'passageiros.*.nascimento' => 'required|date',
             'passageiros.*.poltrona' => 'nullable|string|max:10',
         ]);
 
@@ -209,17 +210,21 @@ class AutoatendimentoController extends Controller
         $emb = $viag['embarcacao'];
         $usaPol = $emb && $emb->usa_poltrona;
 
-        // poltronas pedidas (sem duplicar) — trava pela mesma regra do sistema
+        $n = count($data['passageiros']);
+        $clientePol = (bool) $empresa->config('autoatend_cliente_poltrona', true);
+        $holdMin = max(5, (int) $empresa->config('autoatend_hold_min', 30));
+
+        // poltronas (sem duplicar) — mesma trava do sistema
         $pedidas = [];
         foreach ($data['passageiros'] as $px) {
             $p = trim((string) ($px['poltrona'] ?? ''));
             if ($p !== '') $pedidas[] = $p;
         }
-        if ($usaPol) {
+        if ($usaPol && $clientePol) {
             if (count(array_unique($pedidas)) !== count($pedidas)) {
                 return response()->json(['ok' => false, 'erro' => 'Tem poltrona repetida entre os passageiros.'], 422);
             }
-            if (count($pedidas) !== count($data['passageiros'])) {
+            if (count($pedidas) !== $n) {
                 return response()->json(['ok' => false, 'erro' => 'Escolha a poltrona de cada passageiro.'], 422);
             }
             $res = $this->vagas->atribuirEspecificas($origem, $destino, $dataV, $pedidas, (int) $conv->id, $lancha);
@@ -229,21 +234,26 @@ class AutoatendimentoController extends Controller
                 $msg = $ocup !== '' ? 'Estas poltronas já foram ocupadas: '.$ocup.'. Escolha outras.' : 'Não consegui reservar as poltronas. Escolha outras.';
                 return response()->json(['ok' => false, 'erro' => $msg], 422);
             }
-            // estende a reserva enquanto o cliente paga (dinamico) ou aguarda comprovante (estatico)
-            try { $this->vagas->renovarConversa((int) $conv->id, $link->pix_tipo === 'estatico' ? max(5, (int) $empresa->config('autoatend_hold_min', 30)) : 30); } catch (\Throwable $e) {}
+        } elseif ($usaPol && ! $clientePol) {
+            // cliente não escolhe: o sistema reserva automaticamente (o operador pode trocar depois)
+            $auto = $this->vagas->atribuir($origem, $destino, $dataV, 'janela', $n, (int) $conv->id, $lancha);
+            $pedidas = array_values((array) ($auto['seats'] ?? []));
+        }
+        if ($usaPol && $pedidas) {
+            try { $this->vagas->renovarConversa((int) $conv->id, $link->pix_tipo === 'estatico' ? $holdMin : 30); } catch (\Throwable $e) {}
         }
 
         // preço
         $usaTaxa = (bool) $empresa->config('usa_taxa_embarque');
         $pre = TabelaPreco::para($origem, $destino);
         $unit = $pre ? (float) $pre->passagem + ($usaTaxa ? (float) $pre->taxa_embarque : 0) : 0.0;
-        $n = count($data['passageiros']);
         $total = round($unit * $n, 2);
 
         // grava a MESMA "venda" que o agente usa (o pipeline de emissão lê daqui)
         $passageiros = array_map(fn ($px) => [
             'nome' => trim((string) $px['nome']),
             'documento' => trim((string) ($px['cpf'] ?? '')) ?: null,
+            'nascimento' => trim((string) ($px['nascimento'] ?? '')) ?: null,
         ], $data['passageiros']);
 
         $ctx = $conv->contexto ?? [];

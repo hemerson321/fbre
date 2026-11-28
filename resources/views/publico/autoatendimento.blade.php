@@ -65,6 +65,21 @@
   .cal-d.on:active{transform:scale(.94)}
   .cal-d.sel{background:var(--ac);color:#fff;border-color:var(--ac);box-shadow:0 2px 6px #0e9f6e66}
   .cal-d.empty{visibility:hidden}
+  .docmsg{font-size:11.5px;margin-top:4px;min-height:14px}
+  .minilbl{font-size:11px;color:#667;font-weight:600;display:block;margin-bottom:3px}
+  .boat{max-width:330px;margin:4px auto 0}
+  .proa{text-align:center;font-size:11px;font-weight:800;color:#9aa4b2;letter-spacing:.04em}
+  .hull{border:2px solid var(--nav);border-radius:42px 42px 16px 16px;padding:12px 10px;margin:3px 0;background:linear-gradient(180deg,#eef3f7,#f7f9fc)}
+  .brow{display:flex;justify-content:center;align-items:center;gap:20px;margin:6px 0}
+  .bblk{display:flex;gap:7px}
+  .seat{position:relative;width:40px;height:42px;border-radius:12px 12px 5px 5px;border:2px solid #cbd5e1;background:#fff;color:#475569;font-size:12px;font-weight:800;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+  .seat::before{content:"";position:absolute;top:4px;left:5px;right:5px;height:5px;border-radius:4px;background:currentColor;opacity:.16}
+  .seat::after{content:"";position:absolute;bottom:4px;left:-3px;right:-3px;height:15px;border-left:4px solid currentColor;border-right:4px solid currentColor;border-radius:4px;opacity:.18}
+  .seat.free{border-color:#86efac;color:#166534;background:#f0fdf4}
+  .seat.mine{background:var(--ac);border-color:var(--ac);color:#fff}
+  .seat.taken{background:#fee2e2;border-color:#fecaca;color:#dc2626;cursor:not-allowed}
+  .seat.other{background:#fef3c7;border-color:#fde68a;color:#92400e;cursor:not-allowed}
+  .seat.wide{width:auto;padding:0 8px}
 </style>
 </head>
 <body>
@@ -83,7 +98,7 @@
     <span><i style="background:#f0fdf4;border:1.5px solid #bbf7d0"></i>Livre</span>
     <span><i style="background:{{ $cor }}"></i>Sua</span>
     <span><i style="background:#fef9c3;border:1.5px solid #fde68a"></i>Outro passageiro</span>
-    <span><i style="background:#f1f5f9"></i>Ocupada</span>
+    <span><i style="background:#fee2e2;border:1.5px solid #fecaca"></i>Ocupada</span>
   </div>
   <div id="grid" class="center muted">carregando…</div>
   <button class="btn ghost" onclick="closeSeat()">Fechar</button>
@@ -95,9 +110,26 @@ const TRECHOS=@json($trechos);
 const URL_POL=@json(route('auto.poltronas',['token'=>$link->token]));
 const URL_FIN=@json(route('auto.finalizar',['token'=>$link->token]));
 const CSRF=document.querySelector('meta[name=csrf-token]').content;
+const CLIENTE_POL=@json((bool) $empresa->config('autoatend_cliente_poltrona', true));
+function soDig(x){return (x||'').replace(/\D/g,'');}
+function fmtDoc(v){const d=soDig(v);
+  if(d.length<=11){let x=d.slice(0,11),o=x;
+    if(x.length>9)o=x.slice(0,3)+'.'+x.slice(3,6)+'.'+x.slice(6,9)+'-'+x.slice(9);
+    else if(x.length>6)o=x.slice(0,3)+'.'+x.slice(3,6)+'.'+x.slice(6);
+    else if(x.length>3)o=x.slice(0,3)+'.'+x.slice(3);
+    return o;}
+  return v;}
+function cpfValido(v){const c=soDig(v);if(c.length!==11||/^(\d)\1{10}$/.test(c))return false;
+  let s=0;for(let i=0;i<9;i++)s+=+c[i]*(10-i);let r=(s*10)%11;if(r===10)r=0;if(r!==+c[9])return false;
+  s=0;for(let i=0;i<10;i++)s+=+c[i]*(11-i);r=(s*10)%11;if(r===10)r=0;return r===+c[10];}
+function docOk(v){const d=soDig(v);if(d.length===11)return cpfValido(v);return d.length>=5;}
+function markDoc(i,inp){const m=document.getElementById('dm'+i);if(!m)return;const v=pax[i].cpf;const d=soDig(v);
+  if(!v){m.innerHTML='';return;}
+  if(d.length===11){m.innerHTML=cpfValido(v)?'<span style="color:#166534">✓ CPF válido</span>':'<span style="color:#dc2626">✗ CPF inválido</span>';}
+  else{m.innerHTML=d.length>=5?'<span style="color:#667">documento registrado</span>':'<span style="color:#dc2626">documento muito curto</span>';}}
 let step=1, pickFor=0, mapa=null, calMonth=null;
 let sel={origem:'',destino:'',transporte:null,data:''};
-let pax=[{nome:'',cpf:'',seat:''}];
+let pax=[{nome:'',cpf:'',nasc:'',seat:''}];
 
 const el=id=>document.getElementById(id);
 function setStep(n){step=n;['s1','s2','s3'].forEach((id,i)=>el(id).classList.toggle('on',i<n));render();window.scrollTo(0,0);}
@@ -182,19 +214,27 @@ function render2(){
       <div class="ph"><b>Passageiro ${i+1}</b>${pax.length>1?`<button class="rm" onclick="delPax(${i})">remover</button>`:''}</div>
       <input class="fld" placeholder="Nome completo" value="${p.nome}" oninput="pax[${i}].nome=this.value">
       <div class="gap"></div>
-      <input class="fld" placeholder="CPF (opcional)" value="${p.cpf}" oninput="pax[${i}].cpf=this.value">
-      ${pol?`<div class="gap"></div><button class="seatbtn ${p.seat?'has':''}" onclick="openSeat(${i})">${p.seat?('Poltrona '+p.seat+' ✓'):'Escolher poltrona'}</button>`:''}
+      <input class="fld" inputmode="numeric" placeholder="CPF ou documento (só números)" value="${p.cpf}" oninput="pax[${i}].cpf=this.value=fmtDoc(this.value); markDoc(${i})" onblur="markDoc(${i})">
+      <div class="docmsg" id="dm${i}"></div>
+      <div class="gap"></div>
+      <label class="minilbl">Data de nascimento</label>
+      <input class="fld" type="date" value="${p.nasc}" oninput="pax[${i}].nasc=this.value">
+      ${(pol&&CLIENTE_POL)?`<div class="gap"></div><button class="seatbtn ${p.seat?'has':''}" onclick="openSeat(${i})">${p.seat?('Poltrona '+p.seat+' ✓'):'Escolher poltrona'}</button>`:''}
     </div>`).join('')}
     <button class="add" onclick="addPax()">+ Adicionar passageiro</button>
     <div class="err" id="erro2"></div>
     <button class="btn" onclick="go3()">Revisar →</button>
     <button class="btn ghost" onclick="setStep(1)">← Voltar</button>`;
 }
-function addPax(){pax.push({nome:'',cpf:'',seat:''});render2();}
+function addPax(){pax.push({nome:'',cpf:'',nasc:'',seat:''});render2();}
 function delPax(i){pax.splice(i,1);render2();}
 function go3(){
-  for(const p of pax){ if(!p.nome.trim()){return showErr('erro2','Preencha o nome de todos os passageiros.');} }
-  if(sel.transporte.poltrona){ for(const p of pax){ if(!p.seat){return showErr('erro2','Escolha a poltrona de cada passageiro.');} } }
+  for(const p of pax){
+    if(!p.nome.trim()) return showErr('erro2','Preencha o nome de todos os passageiros.');
+    if(!docOk(p.cpf)) return showErr('erro2','Documento inválido. Confira o CPF/documento.');
+    if(!p.nasc) return showErr('erro2','Informe a data de nascimento de cada passageiro.');
+  }
+  if(sel.transporte.poltrona && CLIENTE_POL){ for(const p of pax){ if(!p.seat){return showErr('erro2','Escolha a poltrona de cada passageiro.');} } }
   setStep(3);
 }
 function showErr(id,msg){const e=el(id);if(e){e.textContent=msg;e.style.display='block';}}
@@ -211,14 +251,14 @@ function drawSeats(){
   if(!mapa){el('grid').innerHTML='<div class="center muted">Essa lancha não tem mapa de poltronas.</div>';return;}
   const oc=(mapa.ocupadas||[]).map(s=>String(s).toLowerCase());
   const mine=pax[pickFor].seat, others=pax.filter((p,j)=>j!==pickFor).map(p=>p.seat).filter(Boolean);
-  const cell=id=>{const low=String(id).toLowerCase();let c='st free',dis='';
-    if(oc.includes(low)){c='st taken';dis='disabled';}
-    else if(others.includes(id)){c='st other';dis='disabled';}
-    else if(mine===id){c='st mine';}
-    return `<button class="${c}" ${dis} onclick="chooseSeat('${id}')">${id}</button>`;};
-  el('grid').innerHTML=(mapa.linhas||[]).map(row=>`<div class="srow">
-    <div class="sblk">${(row[0]||[]).map(cell).join('')}</div>
-    <div class="sblk">${(row[1]||[]).map(cell).join('')}</div></div>`).join('');
+  const cell=id=>{const low=String(id).toLowerCase();let c='seat free',dis='';
+    if(oc.includes(low)){c='seat taken';dis='disabled';}
+    else if(others.includes(id)){c='seat other';dis='disabled';}
+    else if(mine===id){c='seat mine';}
+    const w=String(id).length>4?' wide':'';
+    return `<button class="${c}${w}" ${dis} onclick="chooseSeat('${id}')">${id}</button>`;};
+  const rows=(mapa.linhas||[]).map(row=>`<div class="brow"><div class="bblk">${(row[0]||[]).map(cell).join('')}</div><div class="bblk">${(row[1]||[]).map(cell).join('')}</div></div>`).join('');
+  el('grid').innerHTML=`<div class="boat"><div class="proa">⬆ PROA (frente)</div><div class="hull">${rows}</div><div class="proa" style="margin-top:3px">POPA (fundo) ⬇</div></div>`;
 }
 function chooseSeat(id){pax[pickFor].seat=id;closeSeat();render2();}
 
@@ -241,7 +281,7 @@ async function finalizar(){
   const b=el('bfin'); b.disabled=true; b.textContent='Gerando…';
   try{
     const body={origem:sel.origem,destino:sel.destino,data:sel.data,lancha:sel.transporte.nome,
-      passageiros:pax.map(p=>({nome:p.nome,cpf:p.cpf,poltrona:p.seat}))};
+      passageiros:pax.map(p=>({nome:p.nome,cpf:p.cpf,nascimento:p.nasc,poltrona:p.seat}))};
     const r=await fetch(URL_FIN,{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-TOKEN':CSRF},body:JSON.stringify(body)});
     const j=await r.json();
     if(!j.ok){ b.disabled=false; b.textContent='Finalizar e gerar PIX'; return showErr('erro3',j.erro||'Não consegui finalizar.'); }
