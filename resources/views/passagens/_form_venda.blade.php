@@ -42,6 +42,7 @@
           <button type="button" @click="abrirCal()" class="field !min-h-0 !py-1 text-sm font-semibold w-full text-left truncate">
             📅 <span x-text="(viagemLabel||'escolher').replace(/ \d{1,2}:\d{2}.*$/,'')"></span>
           </button>
+          <p x-show="dataAlterada" x-cloak class="text-[11px] font-bold mt-1 leading-snug" style="color:#b45309">⚠️ Data de viagem alterada — <span x-text="rotulo(viagemData)"></span> <span class="font-normal text-slate-400">(fora do padrão da semana)</span></p>
           <div x-show="calAberto" x-cloak @click="calAberto=false" class="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
             <div @click.stop class="bg-white rounded-2xl border shadow-2xl p-3 w-72 max-w-full text-slate-700">
               <div class="text-center mb-2">
@@ -88,6 +89,7 @@
                 <label class="text-[11px] font-bold text-slate-500">📅 Outra data desta lancha (operador)</label>
                 <input type="date" class="field !min-h-0 !py-1 text-sm w-full mt-1" :value="viagemData" @change="escolherDataManual($event.target.value)">
                 <p class="text-[10px] text-slate-400 mt-0.5">Use quando a lancha viajar numa data fora do padrão da semana.</p>
+                <p x-show="dataAlterada" x-cloak class="text-[11px] font-bold mt-1" style="color:#b45309">⚠️ Data de viagem alterada</p>
               </div>
               @endunless
             </div>

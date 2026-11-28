@@ -361,6 +361,7 @@
       escolherDia(iso){ this.viagemData=iso; this.viagemLabel=this.rotulo(iso); this.calAberto=false; },
       escolherDiaOutra(iso, embId){ if(!embId) return; this.embarcacaoSel=String(embId); this.$nextTick(()=>{ this.viagemData=iso; this.viagemLabel=this.rotulo(iso); this.calAberto=false; }); },
       escolherDataManual(iso){ if(!iso) return; this.viagemData=iso; this.calEscolha=null; this.$nextTick(()=>{ try{ this.viagemLabel=this.rotulo(iso); }catch(e){ this.viagemLabel=iso; } this.calAberto=false; }); },
+      get dataAlterada(){ if(!this.viagemData) return false; const cur=this.embarcacaoSel?String(this.embarcacaoSel):''; if(!cur) return false; const md=this.mapaDias; const w=new Date(this.viagemData+'T00:00:00').getDay(); const dias=md[w]||[]; return !dias.some(o=>String(o.embId)===cur); },
       get linhasTransporte(){
         const emb=this.embarcacaoSel?String(this.embarcacaoSel):'';
         if(!emb) return [];
