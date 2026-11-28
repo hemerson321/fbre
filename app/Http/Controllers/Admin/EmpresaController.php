@@ -80,6 +80,7 @@ class EmpresaController extends Controller
         $config['autoatend_ativo'] = $request->boolean('autoatend_ativo');
         $config['autoatend_pix'] = in_array($request->input('autoatend_pix'), ['dinamico', 'estatico'], true) ? $request->input('autoatend_pix') : 'dinamico';
         $config['autoatend_hold_min'] = max(5, min(240, (int) $request->input('autoatend_hold_min', 30)));
+        $config['autoatend_link_horas'] = max(1, min(72, (int) $request->input('autoatend_link_horas', 1)));
         $fusosOk = ['America/Manaus', 'America/Sao_Paulo', 'America/Belem', 'America/Rio_Branco', 'America/Boa_Vista', 'America/Porto_Velho', 'America/Cuiaba', 'America/Fortaleza', 'America/Recife'];
         $fuso = (string) $request->input('fuso');
         $config['fuso'] = in_array($fuso, $fusosOk, true) ? $fuso : 'America/Manaus';

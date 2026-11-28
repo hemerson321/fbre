@@ -52,6 +52,19 @@
   .copia{word-break:break-all;background:#f1f5f9;border:1px solid var(--line);border-radius:10px;padding:10px;font-size:12px;margin-top:8px}
   .center{text-align:center}.muted{color:#667;font-size:12.5px}
   .err{background:#fee2e2;color:#991b1b;border-radius:10px;padding:10px;font-size:13px;margin-top:10px;display:none}
+  .cal{background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:10px 10px 12px;margin-top:6px}
+  .cal-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+  .cal-h b{font-size:15px;color:var(--nav);text-transform:capitalize}
+  .cal-nav{border:0;background:#f1f5f9;width:34px;height:34px;border-radius:10px;font-size:18px;line-height:1;cursor:pointer;color:var(--nav)}
+  .cal-nav:disabled{opacity:.3;cursor:default}
+  .cal-wd{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:4px}
+  .cal-wd span{text-align:center;font-size:10px;color:#889;font-weight:700;text-transform:uppercase}
+  .cal-g{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+  .cal-d{aspect-ratio:1;display:flex;align-items:center;justify-content:center;font-size:13.5px;border-radius:10px;color:#cbd5e1}
+  .cal-d.on{background:#ecfdf5;color:#166534;font-weight:800;cursor:pointer;border:1.5px solid #bbf7d0}
+  .cal-d.on:active{transform:scale(.94)}
+  .cal-d.sel{background:var(--ac);color:#fff;border-color:var(--ac);box-shadow:0 2px 6px #0e9f6e66}
+  .cal-d.empty{visibility:hidden}
 </style>
 </head>
 <body>
@@ -82,7 +95,7 @@ const TRECHOS=@json($trechos);
 const URL_POL=@json(route('auto.poltronas',['token'=>$link->token]));
 const URL_FIN=@json(route('auto.finalizar',['token'=>$link->token]));
 const CSRF=document.querySelector('meta[name=csrf-token]').content;
-let step=1, pickFor=0, mapa=null;
+let step=1, pickFor=0, mapa=null, calMonth=null;
 let sel={origem:'',destino:'',transporte:null,data:''};
 let pax=[{nome:'',cpf:'',seat:''}];
 
@@ -108,6 +121,7 @@ function transportesNaData(o,d,iso){ return transportes(o,d).filter(t=>t.datas.s
 function render1(){
   const os=origens();
   const dts = sel.destino ? datasDoTrecho(sel.origem,sel.destino) : [];
+  const vset = new Set(dts.map(d=>d.iso));
   const opts = (sel.destino&&sel.data) ? transportesNaData(sel.origem,sel.destino,sel.data) : [];
   el('view').innerHTML=`
     <div class="lbl">De onde você sai?</div>
@@ -115,17 +129,15 @@ function render1(){
     <div class="lbl">Para onde vai?</div>
     <select class="fld" id="fd" ${sel.origem?'':'disabled'}><option value="">${sel.origem?'Selecione…':'Escolha a origem primeiro'}</option>${sel.origem?destinos(sel.origem).map(d=>`<option ${d===sel.destino?'selected':''}>${d}</option>`).join(''):''}</select>
     <div class="lbl">Data da viagem</div>
-    <select class="fld" id="fdt" ${sel.destino?'':'disabled'}><option value="">${sel.destino?(dts.length?'Escolha a data…':'Sem datas disponíveis'):'Escolha o destino primeiro'}</option>${dts.map(dt=>`<option value="${dt.iso}" ${dt.iso===sel.data?'selected':''}>${dt.label}</option>`).join('')}</select>
+    ${sel.destino ? (dts.length ? `<div id="calBox"></div>` : `<div class="note" style="background:#fff7ed;border-color:#fed7aa;color:#9a3412">Sem datas de viagem para esse trecho.</div>`) : `<div class="note">Escolha origem e destino para ver as datas disponíveis.</div>`}
     <div id="transpBox"></div>
-    <div id="nota"></div>
     <button class="btn" id="b1" onclick="go2()" ${sel.transporte&&sel.data?'':'disabled'}>Continuar →</button>`;
-  el('fo').onchange=e=>{sel.origem=e.target.value;sel.destino='';sel.data='';sel.transporte=null;render1();};
-  el('fd').onchange=e=>{sel.destino=e.target.value;sel.data='';sel.transporte=null;render1();};
-  el('fdt').onchange=e=>{sel.data=e.target.value;sel.transporte=null;render1();};
+  el('fo').onchange=e=>{sel.origem=e.target.value;sel.destino='';sel.data='';sel.transporte=null;calMonth=null;render1();};
+  el('fd').onchange=e=>{sel.destino=e.target.value;sel.data='';sel.transporte=null;calMonth=null;render1();};
+  if(sel.destino && dts.length){ el('calBox').innerHTML=renderCal(vset); }
   const tb=el('transpBox');
   if(sel.data && opts.length){
-    if(opts.length===1){
-      sel.transporte=opts[0];
+    if(opts.length===1){ sel.transporte=opts[0];
       tb.innerHTML=`<div class="note">🚤 <b>${opts[0].nome}</b>${opts[0].hora?(' · saída '+opts[0].hora):''} · ${opts[0].poltrona?'poltrona numerada':'sem marcação'} · ${brl(opts[0].preco)} por passageiro</div>`;
     } else {
       tb.innerHTML=`<div class="lbl">Transporte (mais de um nessa data)</div><select class="fld" id="ft2"><option value="">Selecione…</option>${opts.map((t,i)=>`<option value="${i}" ${sel.transporte&&t.nome===sel.transporte.nome?'selected':''}>${t.nome}${t.hora?(' · '+t.hora):''} — ${brl(t.preco)}</option>`).join('')}</select>`;
@@ -134,6 +146,32 @@ function render1(){
   } else if(sel.data){ tb.innerHTML=`<div class="note" style="background:#fff7ed;border-color:#fed7aa;color:#9a3412">Nenhum transporte nessa data.</div>`; }
   el('b1').disabled=!(sel.transporte&&sel.data);
 }
+function renderCal(vset){
+  const today=new Date(); today.setHours(0,0,0,0);
+  const sorted=[...vset].sort();
+  if(!calMonth){ const base=sorted.length?new Date(sorted[0]+'T00:00:00'):today; calMonth=new Date(base.getFullYear(),base.getMonth(),1); }
+  const y=calMonth.getFullYear(), m=calMonth.getMonth();
+  const MN=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+  const firstDow=new Date(y,m,1).getDay(), days=new Date(y,m+1,0).getDate();
+  const curK=`${y}-${String(m+1).padStart(2,'0')}`;
+  const minK=sorted.length?sorted[0].slice(0,7):curK, maxK=sorted.length?sorted[sorted.length-1].slice(0,7):curK;
+  let cells='';
+  for(let i=0;i<firstDow;i++) cells+=`<div class="cal-d empty"></div>`;
+  for(let dd=1;dd<=days;dd++){
+    const iso=`${y}-${String(m+1).padStart(2,'0')}-${String(dd).padStart(2,'0')}`;
+    if(vset.has(iso)) cells+=`<div class="cal-d on${sel.data===iso?' sel':''}" onclick="pickData('${iso}')">${dd}</div>`;
+    else cells+=`<div class="cal-d">${dd}</div>`;
+  }
+  return `<div class="cal"><div class="cal-h">
+    <button class="cal-nav" ${curK<=minK?'disabled':''} onclick="calStep(-1)">‹</button>
+    <b>${MN[m]} ${y}</b>
+    <button class="cal-nav" ${curK>=maxK?'disabled':''} onclick="calStep(1)">›</button></div>
+    <div class="cal-wd"><span>Dom</span><span>Seg</span><span>Ter</span><span>Qua</span><span>Qui</span><span>Sex</span><span>Sáb</span></div>
+    <div class="cal-g">${cells}</div>
+    <div class="muted" style="text-align:center;margin-top:7px;font-size:11.5px">Toque numa data em verde</div></div>`;
+}
+function calStep(n){ calMonth=new Date(calMonth.getFullYear(),calMonth.getMonth()+n,1); render1(); }
+function pickData(iso){ sel.data=iso; sel.transporte=null; render1(); }
 function go2(){ if(!sel.transporte.poltrona){pax.forEach(p=>p.seat='');} setStep(2); }
 
 function render2(){

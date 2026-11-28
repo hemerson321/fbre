@@ -41,6 +41,10 @@
         <label class="label text-xs">Reserva da poltrona no PIX estático (min)</label>
         <input type="number" name="autoatend_hold_min" min="5" max="240" class="input !min-h-[40px]" value="{{ $empresa->config('autoatend_hold_min', 30) }}">
       </div>
+      <div>
+        <label class="label text-xs">Validade do link (horas)</label>
+        <input type="number" name="autoatend_link_horas" min="1" max="72" class="input !min-h-[40px]" value="{{ $empresa->config('autoatend_link_horas', 1) }}">
+      </div>
     </div>
   </div>
   <label class="sm:col-span-2 flex items-start gap-2 py-1.5 cursor-pointer border rounded-lg px-3 bg-slate-50">

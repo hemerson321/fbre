@@ -71,11 +71,24 @@ class AutoatendimentoController extends Controller
         return $link;
     }
 
+    /** Link ainda vale? (não pago/cancelado/expirado e dentro da validade em horas). */
+    protected function linkAtivo(AutoLink $link): bool
+    {
+        if (in_array($link->status, ['pago', 'cancelado', 'expirado'], true)) return false;
+        $horas = max(1, (int) (Tenant::empresa()?->config('autoatend_link_horas', 1)));
+        if ($link->created_at && $link->created_at->copy()->addHours($horas)->isPast()) {
+            try { $link->forceFill(['status' => 'expirado'])->save(); } catch (\Throwable $e) {}
+            return false;
+        }
+
+        return true;
+    }
+
     public function form(string $token)
     {
         $link = $this->link($token);
         $empresa = Tenant::empresa();
-        if (in_array($link->status, ['pago', 'cancelado'], true)) {
+        if (! $this->linkAtivo($link)) {
             return view('publico.auto-fim', ['empresa' => $empresa, 'link' => $link]);
         }
 
@@ -149,6 +162,7 @@ class AutoatendimentoController extends Controller
     public function poltronas(Request $r, string $token)
     {
         $link = $this->link($token);
+        if (! $this->linkAtivo($link)) return response()->json(['ok' => false, 'erro' => 'Este link não é mais válido.'], 410);
         $data = $r->input('data') ? Carbon::parse($r->input('data')) : null;
         $lancha = trim((string) $r->input('lancha')) ?: null;
         try {
@@ -169,8 +183,8 @@ class AutoatendimentoController extends Controller
     {
         $link = $this->link($token);
         $empresa = Tenant::empresa();
-        if (in_array($link->status, ['pago', 'cancelado'], true)) {
-            return response()->json(['ok' => false, 'erro' => 'Este link já foi finalizado.'], 422);
+        if (! $this->linkAtivo($link)) {
+            return response()->json(['ok' => false, 'erro' => 'Este link não é mais válido (já usado ou expirado).'], 410);
         }
         $data = $r->validate([
             'origem' => 'required|string',

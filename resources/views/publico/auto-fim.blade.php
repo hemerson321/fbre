@@ -7,7 +7,8 @@
 .ic{width:72px;height:72px;border-radius:50%;background:{{ $cor }};color:#fff;font-size:34px;display:flex;align-items:center;justify-content:center;margin:0 auto 14px}
 h1{font-size:19px}.muted{color:#667;font-size:14px;line-height:1.5}</style></head>
 <body><div class="box">
-  <div class="ic">{{ $link->status==='pago' ? '✅' : '🔗' }}</div>
-  <h1>{{ $link->status==='pago' ? 'Passagem confirmada!' : 'Este link não está mais disponível' }}</h1>
-  <p class="muted">{{ $link->status==='pago' ? 'Seu pagamento foi confirmado e a passagem foi enviada no seu WhatsApp.' : 'Fale com o atendimento no WhatsApp para gerar um novo link.' }}</p>
+  @php $pago = $link->status==='pago'; $exp = $link->status==='expirado'; @endphp
+  <div class="ic">{{ $pago ? '✅' : ($exp ? '⏰' : '🔗') }}</div>
+  <h1>{{ $pago ? 'Passagem confirmada!' : ($exp ? 'O link expirou' : 'Este link não está mais disponível') }}</h1>
+  <p class="muted">{{ $pago ? 'Seu pagamento foi confirmado e a passagem foi enviada no seu WhatsApp.' : 'Fale com o atendimento no WhatsApp para gerar um novo link de cadastro.' }}</p>
 </div></body></html>
