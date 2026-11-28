@@ -129,6 +129,34 @@ class AutoatendimentoController extends Controller
         return ['modo' => 'dinamico', 'copia_cola' => $cob?->qr_copia_cola ?? '', 'qr_base64' => $cob?->qr_base64 ?? null, 'total' => $total, 'resumo' => $resumo];
     }
 
+    /** Preço do passageiro NORMAL no trecho — MESMA fonte da venda do operador (TrechoPreco:
+     *  tarifa+alimentação, ou integral se tarifa 0), com tabela_precos de fallback. +taxa se usar. */
+    protected function precoNormal(string $o, string $d): float
+    {
+        $empresa = Tenant::empresa();
+        $usaTaxa = (bool) $empresa->config('usa_taxa_embarque', false);
+        $usaAlim = (bool) $empresa->config('usa_alimentacao', true);
+        $base = 0.0;
+        $normal = \App\Models\TipoPassageiro::where('ativo', true)->where('eh_normal', true)->first();
+        if ($normal) {
+            $tp = \App\Models\TrechoPreco::where('ativo', true)->where('tipo_passageiro_id', $normal->id)
+                ->where(function ($q) use ($o, $d) {
+                    $q->where(fn ($x) => $x->where('origem', $o)->where('destino', $d))
+                      ->orWhere(fn ($x) => $x->where('origem', $d)->where('destino', $o));
+                })->first();
+            if ($tp) {
+                $tar = (float) $tp->tarifa; $alim = $usaAlim ? (float) $tp->alimentacao : 0.0; $integ = (float) $tp->integral;
+                $base = $tar > 0 ? ($tar + $alim) : $integ;
+            }
+        }
+        if ($base <= 0) {
+            $pre = TabelaPreco::para($o, $d);
+            $base = $pre ? (float) $pre->passagem : 0.0;
+        }
+        if ($usaTaxa) $base += \App\Models\TaxaEmbarque::para($o, $d);
+        return round($base, 2);
+    }
+
     /** Monta origem→destino→transportes(datas, preço). Preços em 1 query e cache curto (link abre rápido). */
     protected function trechos(): array
     {
@@ -136,9 +164,26 @@ class AutoatendimentoController extends Controller
 
         return \Illuminate\Support\Facades\Cache::remember('autoatend_trechos_'.($empresa?->id ?? 0), 120, function () use ($empresa) {
             $usaTaxa = (bool) ($empresa?->config('usa_taxa_embarque'));
+            $usaAlim = (bool) ($empresa?->config('usa_alimentacao', true));
+            // preço do NORMAL por trecho — mesma fonte da venda do operador (TrechoPreco)
+            $trMap = [];
+            $normal = \App\Models\TipoPassageiro::where('ativo', true)->where('eh_normal', true)->first();
+            if ($normal) {
+                foreach (\App\Models\TrechoPreco::where('ativo', true)->where('tipo_passageiro_id', $normal->id)->get(['origem', 'destino', 'tarifa', 'alimentacao', 'integral']) as $t) {
+                    $tar = (float) $t->tarifa; $alim = $usaAlim ? (float) $t->alimentacao : 0.0; $integ = (float) $t->integral;
+                    $trMap[mb_strtolower(trim((string) $t->origem).'|'.trim((string) $t->destino))] = $tar > 0 ? ($tar + $alim) : $integ;
+                }
+            }
+            $taxaMap = [];
+            if ($usaTaxa) {
+                foreach (\App\Models\TaxaEmbarque::where('ativo', true)->get(['origem', 'destino', 'taxa']) as $tx) {
+                    $taxaMap[mb_strtolower(trim((string) $tx->origem).'|'.trim((string) $tx->destino))] = (float) $tx->taxa;
+                }
+            }
+            // fallback: tabela_precos (passagem base)
             $precos = [];
             foreach (TabelaPreco::where('ativo', true)->get(['origem', 'destino', 'passagem', 'taxa_embarque']) as $tp) {
-                $precos[$tp->origem.'|'.$tp->destino] = $tp;
+                $precos[mb_strtolower(trim((string) $tp->origem).'|'.trim((string) $tp->destino))] = $tp;
             }
             $rotas = Rota::where('ativo', true)->whereNotNull('embarcacao_id')
                 ->with(['paradas' => fn ($q) => $q->orderBy('ordem'), 'embarcacao:id,nome,usa_poltrona'])->get();
@@ -165,8 +210,15 @@ class AutoatendimentoController extends Controller
                         $o = (string) $paradas[$i]->localidade;
                         $d = (string) $paradas[$j]->localidade;
                         if ($o === '' || $d === '') continue;
-                        $pre = $precos[$o.'|'.$d] ?? $precos[$d.'|'.$o] ?? null;
-                        $valor = $pre ? (float) $pre->passagem + ($usaTaxa ? (float) $pre->taxa_embarque : 0) : 0.0;
+                        $ok = mb_strtolower(trim($o).'|'.trim($d)); $dk = mb_strtolower(trim($d).'|'.trim($o));
+                        $base = $trMap[$ok] ?? $trMap[$dk] ?? null;
+                        if ($base === null) {
+                            $pre = $precos[$ok] ?? $precos[$dk] ?? null;
+                            $base = $pre ? (float) $pre->passagem + ($usaTaxa ? (float) $pre->taxa_embarque : 0) : 0.0;
+                        } else {
+                            $base += $usaTaxa ? ($taxaMap[$ok] ?? $taxaMap[$dk] ?? 0.0) : 0.0;
+                        }
+                        $valor = round($base, 2);
                         $datas = $fixasDatas ?? $this->proximasDatas($paradas[$i]->dia_semana, $paradas[$i]->hora);
                         $key = $o.'|'.$d;
                         if (! isset($mapa[$key])) $mapa[$key] = ['origem' => $o, 'destino' => $d, 'transportes' => []];
@@ -294,10 +346,8 @@ class AutoatendimentoController extends Controller
             try { $this->vagas->renovarConversa((int) $conv->id, $link->pix_tipo === 'estatico' ? $holdMin : 30); } catch (\Throwable $e) {}
         }
 
-        // preço
-        $usaTaxa = (bool) $empresa->config('usa_taxa_embarque');
-        $pre = TabelaPreco::para($origem, $destino);
-        $unit = $pre ? (float) $pre->passagem + ($usaTaxa ? (float) $pre->taxa_embarque : 0) : 0.0;
+        // preço (mesma fonte da venda do operador — TrechoPreco, com tabela_precos de fallback)
+        $unit = $this->precoNormal($origem, $destino);
         $total = round($unit * $n, 2);
 
         // grava a MESMA "venda" que o agente usa (o pipeline de emissão lê daqui)
