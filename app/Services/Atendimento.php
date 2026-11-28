@@ -96,9 +96,14 @@ class Atendimento
     public function boasVindas(Conversa $conversa, bool $inicio, $ultimaAntes = null): bool
     {
         $emp = \App\Models\Empresa::find($conversa->empresa_id);
-        if (! $emp || ! $emp->config('boasvindas_ativo')) return false;
+        if (! $emp) return false;
+        // config por TELA de atendimento (0 = tela Padrão)
+        $tela = \App\Models\AtendTela::daConversa($conversa);
+        $bvs = (array) ($emp->config('boasvindas_telas') ?? []);
+        $bv = (array) ($bvs[(string) ($tela->id ?? 0)] ?? $bvs[(int) ($tela->id ?? 0)] ?? []);
+        if (empty($bv['ativo'])) return false;
 
-        $horas = max(1, min(168, (int) $emp->config('boasvindas_horas', 12)));
+        $horas = max(1, min(168, (int) ($bv['horas'] ?? 12)));
         $voltou = $ultimaAntes && \Illuminate\Support\Carbon::parse($ultimaAntes)->lt(now()->subHours($horas));
         if (! $inicio && ! $voltou) return false;
 
@@ -111,14 +116,14 @@ class Atendimento
         $h = (int) now()->setTimezone((string) $emp->config('fuso', 'America/Manaus'))->format('G');
         $saud = $h < 12 ? 'Bom dia' : ($h < 18 ? 'Boa tarde' : 'Boa noite');
         $nome = trim((string) (explode(' ', trim((string) $conversa->cliente_nome))[0] ?? ''));
-        $texto = trim((string) $emp->config('boasvindas_texto', ''));
+        $texto = trim((string) ($bv['texto'] ?? ''));
         if ($texto === '') $texto = self::BOASVINDAS_PADRAO;
         $texto = str_replace(['{saudacao}', '{SAUDACAO}', '{nome}', '{NOME}'], [$saud, mb_strtoupper($saud), $nome, $nome], $texto);
 
         $ctx['boasvindas_em'] = now()->toIso8601String();
         $conversa->forceFill(['contexto' => $ctx])->save();
 
-        $img = trim((string) $emp->config('boasvindas_imagem', ''));
+        $img = trim((string) ($bv['imagem'] ?? ''));
         if ($img !== '') {
             $ext = strtolower(pathinfo($img, PATHINFO_EXTENSION));
             $mime = ['png' => 'image/png', 'webp' => 'image/webp', 'gif' => 'image/gif'][$ext] ?? 'image/jpeg';

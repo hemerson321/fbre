@@ -56,32 +56,6 @@
       </label>
     </div>
   </div>
-  <div class="sm:col-span-2 border rounded-lg px-3 py-2 bg-sky-50 border-sky-200" x-data="{ on: {{ $empresa->config('boasvindas_ativo', false) ? 'true' : 'false' }} }">
-    <label class="flex items-start gap-2 cursor-pointer">
-      <input type="checkbox" name="boasvindas_ativo" value="1" x-model="on" @checked($empresa->config('boasvindas_ativo', false)) class="w-5 h-5 rounded mt-0.5 shrink-0">
-      <span><span class="font-semibold">👋 Mensagem de boas-vindas no WhatsApp</span><br><span class="text-xs text-slate-500">Quando o cliente entra em contato, recebe a imagem + texto abaixo. Só no atendimento com <b>operadores</b> — quando o agente de IA está atendendo, ele não manda. Use <b>{saudacao}</b> (vira Bom dia / Boa tarde / Boa noite pelo horário) e <b>{nome}</b> (1º nome do cliente).</span></span>
-    </label>
-    <div x-show="on" x-cloak class="grid sm:grid-cols-2 gap-3 mt-2">
-      <div class="sm:col-span-2">
-        <label class="label text-xs">Imagem (opcional)</label>
-        @if($empresa->config('boasvindas_imagem'))
-          <div class="flex items-end gap-3 mb-1.5">
-            <img src="/{{ $empresa->config('boasvindas_imagem') }}" alt="" class="h-28 rounded-lg border object-contain bg-white">
-            <label class="text-xs text-rose-600 flex items-center gap-1 cursor-pointer"><input type="checkbox" name="boasvindas_imagem_remover" value="1"> remover imagem</label>
-          </div>
-        @endif
-        <input type="file" name="boasvindas_imagem" accept="image/*" class="input !min-h-[40px] py-1.5 text-sm">
-      </div>
-      <div class="sm:col-span-2">
-        <label class="label text-xs">Texto (vai junto da imagem)</label>
-        <textarea name="boasvindas_texto" rows="8" class="input !min-h-[170px] py-2 text-sm">{{ $empresa->config('boasvindas_texto') ?: \App\Services\Atendimento::BOASVINDAS_PADRAO }}</textarea>
-      </div>
-      <div>
-        <label class="label text-xs">Mandar de novo se o cliente sumir por (horas)</label>
-        <input type="number" name="boasvindas_horas" min="1" max="168" class="input !min-h-[40px]" value="{{ $empresa->config('boasvindas_horas', 12) }}">
-      </div>
-    </div>
-  </div>
   <label class="sm:col-span-2 flex items-start gap-2 py-1.5 cursor-pointer border rounded-lg px-3 bg-slate-50">
     <input type="checkbox" name="comprovante_dados_completos" value="1" @checked($empresa->config('comprovante_dados_completos', false)) class="w-5 h-5 rounded mt-0.5 shrink-0">
     <span><span class="font-semibold">Mostrar razão social e endereço completo no bilhete</span><br><span class="text-xs text-slate-500">Desligado (padrão): o bilhete mostra só o nome, CNPJ e telefone. Ligado: inclui a razão social e o endereço.</span></span>

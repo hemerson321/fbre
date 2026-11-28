@@ -26,6 +26,7 @@ class AtendTelaController extends Controller
             'telas' => $migrado ? AtendTela::orderBy('nome')->get() : collect(),
             'conexoes' => WhatsappConexao::orderBy('id')->get(),
             'agentes' => Agente::orderBy('nome')->get(['id', 'nome', 'ativo']),
+            'bvs' => (array) (Tenant::empresa()?->config('boasvindas_telas') ?? []),
             'usuarios' => User::where('empresa_id', Tenant::id())->where(fn ($q) => $q->where('is_revendedor', false)->orWhereNull('is_revendedor'))->orderBy('name')->get(['id', 'name']),
         ]);
     }
@@ -71,6 +72,39 @@ class AtendTelaController extends Controller
             }
         }
         return back()->with('ok', 'Tela "'.$tela->nome.'" salva.'.($cx ? '' : ' Atenção: sem número de WhatsApp ela não recebe conversa nenhuma.'));
+    }
+
+    /** Boas-vindas automática da tela ($tela = 0 é a tela Padrão). Guardada no config da empresa, por tela. */
+    public function boasVindas(Request $request, int $tela)
+    {
+        $this->soAdmin();
+        if ($tela !== 0) abort_unless(AtendTela::pronta() && AtendTela::whereKey($tela)->exists(), 404);
+        $request->validate([
+            'texto' => 'nullable|string|max:3000',
+            'horas' => 'nullable|integer|min:1|max:168',
+            'imagem' => 'nullable|image|max:4096',
+        ]);
+        $emp = Tenant::empresa();
+        $cfg = $emp->config ?? [];
+        $todos = (array) ($cfg['boasvindas_telas'] ?? []);
+        $atual = (array) ($todos[(string) $tela] ?? $todos[$tela] ?? []);
+        $img = (string) ($atual['imagem'] ?? '');
+        if ($request->hasFile('imagem')) {
+            $img = 'storage/'.$request->file('imagem')->store('boasvindas', 'public');
+        } elseif ($request->boolean('remover_imagem')) {
+            $img = '';
+        }
+        $novo = [];
+        foreach ($todos as $k => $v) $novo[(string) $k] = $v;
+        $novo[(string) $tela] = [
+            'ativo' => $request->boolean('ativo'),
+            'texto' => trim((string) $request->input('texto')),
+            'horas' => max(1, min(168, (int) $request->input('horas', 12))),
+            'imagem' => $img,
+        ];
+        $cfg['boasvindas_telas'] = (object) $novo; // objeto: chaves = id da tela
+        $emp->forceFill(['config' => $cfg])->save();
+        return back()->with('ok', 'Mensagem de boas-vindas salva.');
     }
 
     public function excluir(AtendTela $tela)

@@ -42,8 +42,6 @@ class EmpresaController extends Controller
             'rodape_comprovante' => 'nullable|string|max:500',
             'aviso_comprovante' => 'nullable|string|max:300',
             'logo' => 'nullable|image|max:2048',
-            'boasvindas_imagem' => 'nullable|image|max:4096',
-            'boasvindas_texto' => 'nullable|string|max:3000',
             'label_taxa_embarque' => 'nullable|string|max:40',
             'label_alimentacao' => 'nullable|string|max:40',
             'wa_conexao' => 'nullable|array',
@@ -85,14 +83,6 @@ class EmpresaController extends Controller
         $config['autoatend_hold_min'] = max(5, min(240, (int) $request->input('autoatend_hold_min', 30)));
         $config['autoatend_link_horas'] = max(1, min(72, (int) $request->input('autoatend_link_horas', 1)));
         $config['autoatend_cliente_poltrona'] = $request->boolean('autoatend_cliente_poltrona');
-        $config['boasvindas_ativo'] = $request->boolean('boasvindas_ativo');
-        $config['boasvindas_texto'] = trim((string) $request->input('boasvindas_texto'));
-        $config['boasvindas_horas'] = max(1, min(168, (int) $request->input('boasvindas_horas', 12)));
-        if ($request->hasFile('boasvindas_imagem')) {
-            $config['boasvindas_imagem'] = 'storage/'.$request->file('boasvindas_imagem')->store('boasvindas', 'public');
-        } elseif ($request->boolean('boasvindas_imagem_remover')) {
-            $config['boasvindas_imagem'] = '';
-        }
         $config['venda_antecedencia_dias'] = max(1, min(365, (int) $request->input('venda_antecedencia_dias', 30)));
         $fusosOk = ['America/Manaus', 'America/Sao_Paulo', 'America/Belem', 'America/Rio_Branco', 'America/Boa_Vista', 'America/Porto_Velho', 'America/Cuiaba', 'America/Fortaleza', 'America/Recife'];
         $fuso = (string) $request->input('fuso');

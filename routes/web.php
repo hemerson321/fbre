@@ -169,6 +169,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/passagens/atendimento/{conversa}/reiniciar', [AtendimentoController::class, 'reiniciar'])->name('atendimento.reiniciar')->middleware('perm:passagem.atendimento');
     // Atendimento — telas de atendimento (cada tela = números de WhatsApp + quem atende); só administrador
     Route::get('/passagens/atendimento-telas', [\App\Http\Controllers\AtendTelaController::class, 'index'])->name('atendimento.telas')->middleware('perm:passagem.atendimento');
+    Route::post('/passagens/atendimento-telas/{tela}/boas-vindas', [\App\Http\Controllers\AtendTelaController::class, 'boasVindas'])->whereNumber('tela')->name('atendimento.telas.boasvindas')->middleware('perm:passagem.atendimento');
     Route::post('/passagens/atendimento-telas/{tela?}', [\App\Http\Controllers\AtendTelaController::class, 'salvar'])->name('atendimento.telas.salvar')->middleware('perm:passagem.atendimento');
     Route::delete('/passagens/atendimento-telas/{tela}', [\App\Http\Controllers\AtendTelaController::class, 'excluir'])->name('atendimento.telas.excluir')->middleware('perm:passagem.atendimento');
     // Atendimento — custo da IA por conversa + simulação mensal (só administrador; o controller confere)

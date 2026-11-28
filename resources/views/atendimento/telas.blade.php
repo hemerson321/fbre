@@ -21,6 +21,7 @@
   <div class="card p-4 text-sm bg-slate-50">
     <div class="font-bold">💬 Padrão <span class="chip bg-slate-200 text-slate-600 text-[10px] font-bold">sempre existe</span></div>
     <div class="text-xs text-slate-500 mt-1">É a tela que você já usa. Fica com as conversas de todo número de WhatsApp que <b>não</b> estiver em outra tela. Quem atende: os agentes de IA ativos e todos os operadores com permissão de atendimento. Respostas rápidas, etiquetas, funil e CRM valem em todas as telas.</div>
+    <div class="mt-3">@include('atendimento._tela_boasvindas', ['tid' => 0])</div>
   </div>
 
   @foreach($telas->concat([null]) as $t)
@@ -98,6 +99,9 @@
 
       <div class="flex justify-end"><button class="btn {{ $novo ? 'btn-accent' : 'btn-primary' }} btn-sm" @disabled(! $migrado)>{{ $novo ? 'Criar tela' : 'Salvar' }}</button></div>
     </form>
+    @unless($novo)
+      @include('atendimento._tela_boasvindas', ['tid' => $t->id])
+    @endunless
   </div>
   @endforeach
 </div>
