@@ -217,10 +217,9 @@
           <template x-if="vendaSrc">
             <iframe :src="vendaSrc" @load="vendaLoaded=true" class="absolute inset-0 w-full h-full border-0"></iframe>
           </template>
-          <div x-show="!vendaLoaded" class="absolute inset-0 flex flex-col items-center justify-center gap-3 text-slate-400 text-sm bg-white px-5 text-center">
+          <div x-show="!vendaLoaded" class="absolute inset-0 flex flex-col items-center justify-center gap-2 text-slate-400 text-sm bg-white">
             <svg class="animate-spin w-6 h-6 text-slate-300" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3" opacity=".25"/><path d="M12 2a10 10 0 0 1 10 10" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
-            <div>Carregando vendaâ¦</div>
-            <a :href="vendaUrl()" target="_blank" class="rounded-lg px-3 py-2 font-semibold text-slate-600" style="border:1px solid #e2e8f0;background:#f8fafc">Demorando? Abrir em tela cheia â</a>
+            <div>Carregando venda…</div>
           </div>
         </div>
       </div>
@@ -402,7 +401,7 @@ function atd(id, ultimoId, vendaIni){
       @endif
       var v=this.venda||{}; var q=new URLSearchParams(); if(v.origem)q.set('origem',v.origem); if(v.destino)q.set('destino',v.destino); if(v.data)q.set('data',v.data); if(v.poltronas&&v.poltronas.length)q.set('poltrona',v.poltronas[0]); if(v.cliente)q.set('nome',v.cliente); q.set('tel','{{ $sel->cliente_telefone }}'); q.set('embed','1'); return '{{ route('passagens.create') }}?'+q.toString();
     },
-    abrirVenda(){ if(this.vendaSrc) return; this.vendaLoaded=false; this.vendaSrc=this.vendaUrl(); setTimeout(()=>{ this.vendaLoaded=true; }, 2500); },
+    abrirVenda(){ if(!this.vendaSrc) this.vendaSrc=this.vendaUrl(); this.vendaLoaded=false; clearTimeout(this._vt); this._vt=setTimeout(()=>{ this.vendaLoaded=true; }, 1500); },
 
     async puxar(){
       try{
