@@ -19,18 +19,6 @@ class AtendimentoController extends Controller
         return \App\Models\AtendTela::filtrar($q, \App\Models\AtendTela::atualId(auth()->user()), Tenant::id());
     }
 
-    protected function verView(string $view, array $data)
-    {
-        try {
-            return response(view($view, $data)->render());
-        } catch (\Throwable $e) {
-            if (auth()->user()?->isAdmin() ?? false) {
-                return response('ATD ERRO: '.class_basename($e).': '.$e->getMessage().' @ '.basename($e->getFile()).':'.$e->getLine(), 500);
-            }
-            throw $e;
-        }
-    }
-
     public function index(Request $request)
     {
         if ($request->has('tela')) \App\Models\AtendTela::escolher(auth()->user(), (int) $request->query('tela'));
@@ -44,7 +32,7 @@ class AtendimentoController extends Controller
         };
         $conversas = $q->orderByRaw('COALESCE(ultima_msg_em, created_at) desc')->limit(100)->get();
 
-        return $this->verView('atendimento.index', [
+        return view('atendimento.index', [
             'conversas' => $conversas,
             'filtro' => $filtro,
             'aguardando' => $this->naTela(Conversa::where('status', 'aguardando'))->count(),
@@ -67,7 +55,7 @@ class AtendimentoController extends Controller
         $lista = $this->naTela(Conversa::where('status', '!=', 'fechada'))
             ->orderByRaw('COALESCE(ultima_msg_em, created_at) desc')->limit(100)->get();
 
-        return $this->verView('atendimento.index', [
+        return view('atendimento.index', [
             'conversas' => $lista,
             'filtro' => 'ativas',
             'aguardando' => $this->naTela(Conversa::where('status', 'aguardando'))->count(),

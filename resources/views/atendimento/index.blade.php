@@ -131,14 +131,21 @@
       @if(($autoLinks ?? collect())->isNotEmpty())
       <div class="px-2.5 pt-2 space-y-1.5">
         @foreach($autoLinks as $al)
-        @php $d = $al->dados ?? []; $cls = $al->status==='pago' ? 'bg-emerald-50 border-emerald-200' : (in_array($al->status,['aguardando']) ? 'bg-amber-50 border-amber-200' : ($al->status==='expirado' ? 'bg-slate-100 border-slate-200' : 'bg-sky-50 border-sky-200')); @endphp
+        @php
+          $d = $al->dados ?? [];
+          $cls = $al->status==='pago' ? 'bg-emerald-50 border-emerald-200' : (in_array($al->status,['aguardando']) ? 'bg-amber-50 border-amber-200' : ($al->status==='expirado' ? 'bg-slate-100 border-slate-200' : 'bg-sky-50 border-sky-200'));
+          $det = trim(($d['origem'] ?? '').' → '.($d['destino'] ?? ''));
+          if(!empty($d['data'])) { $det .= ' · '.\Illuminate\Support\Carbon::parse($d['data'])->format('d/m/Y'); }
+          $det .= ' · '.count($d['passageiros'] ?? []).' pax';
+          if(!empty($d['poltronas'])) { $det .= ' · '.implode(', ', $d['poltronas']); }
+        @endphp
         <div class="rounded-xl border px-3 py-2 {{ $cls }}">
           <div class="flex items-center justify-between gap-2">
             <span class="font-bold text-sm">🔗 Pré-cadastro · {{ $al->statusLabel() }}</span>
             <span class="text-[11px] text-slate-400">{{ $al->created_at->format('d/m H:i') }}</span>
           </div>
           @if($d)
-          <div class="text-[12px] text-slate-600 mt-0.5">{{ $d['origem'] ?? '' }} → {{ $d['destino'] ?? '' }}@if(!empty($d['data'])) · {{ \Illuminate\Support\Carbon::parse($d['data'])->format('d/m/Y') }}@endif · {{ count($d['passageiros'] ?? []) }} pax@if(!empty($d['poltronas'])) · {{ implode(', ', $d['poltronas']) }}@endif</div>
+          <div class="text-[12px] text-slate-600 mt-0.5">{{ $det }}</div>
           @endif
           <div class="flex flex-wrap gap-2 mt-1.5">
             @if(in_array($al->status, ['aguardando','cadastro']))
