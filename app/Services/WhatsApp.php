@@ -21,6 +21,9 @@ class WhatsApp
         return $d;
     }
 
+    /** Quando true, o próximo texto sai SEM prévia de link (sem foto/logo). */
+    public static bool $semPreview = false;
+
     public function enviarTexto(WhatsappConexao $c, string $telefone, string $texto): array
     {
         $fone = $this->normalizar($telefone);
@@ -44,10 +47,10 @@ class WhatsApp
 
         $r = Http::timeout(20)
             ->withHeaders(['apikey' => (string) $c->api_key])
-            ->post("{$base}/message/sendText/{$c->instancia}", [
+            ->post("{$base}/message/sendText/{$c->instancia}", array_merge([
                 'number' => $fone,
                 'text' => $texto,
-            ]);
+            ], self::$semPreview ? ['linkPreview' => false] : []));
 
         if ($r->successful()) {
             return ['ok' => true, 'resposta' => $r->json()];
@@ -72,7 +75,7 @@ class WhatsApp
                 'messaging_product' => 'whatsapp',
                 'to' => $fone,
                 'type' => 'text',
-                'text' => ['body' => $texto],
+                'text' => ['body' => $texto, 'preview_url' => ! self::$semPreview],
             ]);
 
         return $r->successful()

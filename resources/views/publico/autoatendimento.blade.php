@@ -68,6 +68,7 @@
   .cal-d.empty{visibility:hidden}
   .docmsg{font-size:11.5px;margin-top:4px;min-height:14px}
   .minilbl{font-size:11px;color:#667;font-weight:600;display:block;margin-bottom:3px}
+  .linkbtn{background:none;border:0;padding:4px 0 0;color:var(--ac2);font-size:13px;font-weight:700;text-decoration:underline;cursor:pointer}
   .boat{max-width:330px;margin:4px auto 0}
   .proa{text-align:center;font-size:11px;font-weight:800;color:#9aa4b2;letter-spacing:.04em}
   .hull{border:2px solid var(--nav);border-radius:42px 42px 16px 16px;padding:12px 10px;margin:3px 0;background:linear-gradient(180deg,#eef3f7,#f7f9fc)}
@@ -224,13 +225,21 @@ function render2(){
       <div class="ph"><b>Passageiro ${i+1}</b>${pax.length>1?`<button class="rm" onclick="delPax(${i})">remover</button>`:''}</div>
       <input class="fld" placeholder="Nome completo" value="${p.nome}" oninput="pax[${i}].nome=this.value">
       <div class="gap"></div>
-      <label class="minilbl">Documento</label>
-      <select class="fld" onchange="pax[${i}].doc=this.value; pax[${i}].cpf=''; render2()">
-        ${['CPF','RG','CNH','Certidão','Passaporte'].map(o=>`<option ${((p.doc||'CPF')===o)?'selected':''}>${o}</option>`).join('')}
+      ${(p.doc||'CPF')==='CPF' ? `
+      <label class="minilbl">CPF</label>
+      <input class="fld" inputmode="numeric" placeholder="000.000.000-00" value="${p.cpf}" oninput="pax[${i}].cpf=this.value=fmtDoc(this.value); markDoc(${i})" onblur="markDoc(${i})">
+      <div class="docmsg" id="dm${i}"></div>
+      <button type="button" class="linkbtn" onclick="pax[${i}].doc='RG'; pax[${i}].cpf=''; render2()">Não tem CPF? Usar outro documento</button>
+      ` : `
+      <label class="minilbl">Qual documento?</label>
+      <select class="fld" onchange="pax[${i}].doc=this.value; render2()">
+        ${['RG','CNH','Certidão','Passaporte'].map(o=>`<option ${p.doc===o?'selected':''}>${o}</option>`).join('')}
       </select>
       <div class="gap"></div>
-      <input class="fld" ${((p.doc||'CPF')==='CPF')?'inputmode="numeric"':''} placeholder="${((p.doc||'CPF')==='CPF')?'Número do CPF':('Número do '+(p.doc||'documento'))}" value="${p.cpf}" oninput="pax[${i}].cpf=this.value=((pax[${i}].doc||'CPF')==='CPF'?fmtDoc(this.value):this.value); markDoc(${i})" onblur="markDoc(${i})">
+      <input class="fld" placeholder="Número do ${p.doc}" value="${p.cpf}" oninput="pax[${i}].cpf=this.value; markDoc(${i})" onblur="markDoc(${i})">
       <div class="docmsg" id="dm${i}"></div>
+      <button type="button" class="linkbtn" onclick="pax[${i}].doc='CPF'; pax[${i}].cpf=''; render2()">← Voltar para CPF</button>
+      `}
       <div class="gap"></div>
       <label class="minilbl">Data de nascimento</label>
       <input class="fld" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" value="${p.nasc}" oninput="pax[${i}].nasc=this.value=fmtData(this.value)">

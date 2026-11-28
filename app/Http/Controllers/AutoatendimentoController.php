@@ -53,9 +53,12 @@ class AutoatendimentoController extends Controller
         $url = route('auto.form', ['token' => $link->token]);
         $msg = "Para você mesmo cadastrar sua passagem é só tocar no link abaixo 👇 (é rapidinho, pelo celular):\n".$url;
         try {
+            \App\Services\WhatsApp::$semPreview = true; // só o link, sem foto/prévia
             $this->atendimento->registrarSaida($conversa, $msg, 'humano', auth()->id(), auth()->user()?->name);
         } catch (\Throwable $e) {
             Log::warning('auto.gerar registrarSaida: '.$e->getMessage());
+        } finally {
+            \App\Services\WhatsApp::$semPreview = false;
         }
 
         return response()->json(['ok' => true, 'url' => $url, 'status' => $link->statusLabel()]);
