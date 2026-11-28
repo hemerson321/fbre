@@ -67,6 +67,7 @@ class EmpresaController extends Controller
         $config['prestacao_operador'] = $request->boolean('prestacao_operador');
         $config['caixa_apos_prestacao'] = $request->boolean('prestacao_operador') && $request->boolean('caixa_apos_prestacao');
         $config['comprovante_dados_completos'] = $request->boolean('comprovante_dados_completos');
+        $config['bilhete_sem_topo_empresa'] = $request->boolean('bilhete_sem_topo_empresa');
         $config['cancel_antes_pct'] = max(0, min(100, (int) $request->input('cancel_antes_pct', 10)));
         $config['cancel_depois_pct'] = max(0, min(100, (int) $request->input('cancel_depois_pct', 30)));
         $config['gratuito_qtd'] = max(0, min(999, (int) $request->input('gratuito_qtd', 2)));

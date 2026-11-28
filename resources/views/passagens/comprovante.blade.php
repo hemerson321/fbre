@@ -103,6 +103,7 @@ body{margin:0;padding:0;width:80mm;font-family:'Segoe UI',Roboto,Helvetica,Arial
   $topNome = $e?->nomeExibicao() ?? 'FBRE';
   $topCnpj = trim((string) ($e?->cnpj ?? ''));
   $topFone = trim((string) ($e?->whatsapp ?: ($e?->telefone ?? '')));
+  $semTopo = (bool) ($e?->config('bilhete_sem_topo_empresa', false));
   // MEIO = dados da empresa transportadora (do transporte), letra um pouco maior.
   $emb = $p->embarcacao;
   $embEmp = $emb && (trim((string)($emb->cnpj ?? '')) !== '' || trim((string)($emb->razao_social ?? '')) !== '' || trim((string)($emb->nome_fantasia ?? '')) !== '' || trim((string)($emb->endereco ?? '')) !== '' || trim((string)($emb->contato ?? '')) !== '');
@@ -125,12 +126,14 @@ body{margin:0;padding:0;width:80mm;font-family:'Segoe UI',Roboto,Helvetica,Arial
 @php $__tarja = $p->cancelada ? ((($p->cancel_tipo ?? '')==='cancelamento')?'CANCELADO':'DEVOLUÇÃO') : (($pax->cancelado ?? false) ? ((($pax->cancelado_tipo ?? '')==='cancelamento')?'CANCELADO':'DEVOLUÇÃO') : null); @endphp
 @if($__tarja)<div class="cwm"><b>{{ $__tarja }}</b></div>@endif
 @if($ehGrat && !$p->cancelada)<div style="position:absolute;top:0;bottom:0;right:0.5mm;display:flex;align-items:center;pointer-events:none;z-index:1"><span style="writing-mode:vertical-rl;font-size:15px;font-weight:900;letter-spacing:3px;color:rgba(0,0,0,.22)">GRATUIDADE</span></div>@endif
+  @unless($semTopo)
   <div class="hdr">
     @if($e?->logo)<img src="/{{ $e->logo }}" alt="logo">@endif
     <div class="emp">{{ strtoupper($topNome) }}</div>
     @php $topLinha = trim(($topCnpj ? 'CNPJ '.$topCnpj : '').(($topCnpj && $topFone) ? ' · ' : '').$topFone); @endphp
     @if($topLinha)<div class="cnpj">{{ $topLinha }}</div>@endif
   </div>
+  @endunless
   <div class="band">{{ $titulo }}</div>
   @if($e?->aviso_comprovante)<div style="text-align:center;font-weight:800;font-size:10.5px;line-height:1.25;text-transform:uppercase;letter-spacing:.02em;color:var(--cor);border:1.5px dashed var(--cor);border-radius:8px;padding:5px 7px;margin:5px 2px 2px">⚠️ {{ $e->aviso_comprovante }}</div>@endif
 

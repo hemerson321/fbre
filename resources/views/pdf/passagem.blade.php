@@ -20,6 +20,7 @@
   $topNome = $e?->nomeExibicao() ?? 'FBRE';
   $topCnpj = trim((string) ($e?->cnpj ?? ''));
   $topFone = trim((string) ($e?->whatsapp ?: ($e?->telefone ?? '')));
+  $semTopo = (bool) ($e?->config('bilhete_sem_topo_empresa', false));
   // MEIO = dados da empresa transportadora (do transporte), letra um pouco maior.
   $embEmp = $emb && (trim((string)($emb->cnpj ?? '')) !== '' || trim((string)($emb->razao_social ?? '')) !== '' || trim((string)($emb->nome_fantasia ?? '')) !== '' || trim((string)($emb->endereco ?? '')) !== '' || trim((string)($emb->contato ?? '')) !== '');
   $tRazao = $embEmp ? (trim((string)$emb->razao_social) ?: trim((string)$emb->nome_fantasia)) : '';
@@ -94,12 +95,14 @@
   $totalPax = (float) ($pax->valor_total ?? ((float) ($pax->valor_passagem ?? 0) + (float) ($pax->valor_taxa ?? 0) + (float) ($pax->valor_seguro ?? 0) + (float) ($pax->valor_alimentacao ?? 0)));
 @endphp
 <div class="ticket {{ $loop->last ? 'ult' : '' }}">
+  @unless($semTopo)
   <div class="hdr">
     @if($logo)<img src="{{ $logo }}">@endif
     <div class="emp">{{ mb_strtoupper($topNome) }}</div>
     @php $topLinha = trim(($topCnpj ? 'CNPJ '.$topCnpj : '').(($topCnpj && $topFone) ? ' · ' : '').$topFone); @endphp
     @if($topLinha)<div class="cnpj">{{ $topLinha }}</div>@endif
   </div>
+  @endunless
   <div class="band">{{ $titulo }}</div>
   @if($tarja)<div class="canc">{{ $tarja }}</div>@endif
   @if($e?->aviso_comprovante)<div class="aviso">⚠ {{ $e->aviso_comprovante }}</div>@endif
