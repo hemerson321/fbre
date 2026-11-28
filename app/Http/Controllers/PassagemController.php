@@ -155,9 +155,27 @@ class PassagemController extends Controller
             'paradas' => $r->paradas->map(fn ($p) => ['n' => $p->localidade, 'd' => $p->dia_semana, 'h' => $p->hora ? substr($p->hora, 0, 5) : null])->values(),
         ])->values();
 
-        // Pré-preenchimento (quando aberto pelo botão "Vender" do Atendimento). Não afeta a venda normal.
+        // Pré-preenchimento (botão "Vender" do Atendimento, ou pré-cadastro do autoatendimento). Não afeta a venda normal.
         $prefill = null;
-        if ($request->filled('origem') || $request->filled('destino')) {
+        if ($request->filled('pre')) {
+            $al = \App\Models\AutoLink::find((int) $request->query('pre'));
+            if ($al && $al->empresa_id === Tenant::id()) {
+                $d = $al->dados ?? [];
+                $pols = (array) ($d['poltronas'] ?? []);
+                $emb = Embarcacao::where('nome', (string) ($d['lancha'] ?? ''))->first();
+                $prefill = [
+                    'origem' => (string) ($d['origem'] ?? ''),
+                    'destino' => (string) ($d['destino'] ?? ''),
+                    'data' => $d['data'] ?? null,
+                    'embarcacao_id' => $emb?->id,
+                    'auto_link_id' => $al->id,
+                    'passageiros' => array_values(array_map(function ($px, $i) use ($pols) {
+                        return ['nome' => $px['nome'] ?? '', 'documento' => $px['documento'] ?? '', 'nascimento' => $px['nascimento'] ?? '', 'poltrona' => $pols[$i] ?? ''];
+                    }, (array) ($d['passageiros'] ?? []), array_keys((array) ($d['passageiros'] ?? [])))),
+                ];
+            }
+        }
+        if (! $prefill && ($request->filled('origem') || $request->filled('destino'))) {
             $dataIso = null; $dq = trim((string) $request->query('data'));
             if ($dq !== '') {
                 foreach (['d/m/Y', 'd/m/y', 'Y-m-d'] as $fmt) {

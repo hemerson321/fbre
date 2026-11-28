@@ -111,11 +111,17 @@
           var pf=window.FBRE_PREFILL; if(!pf) return;
           var n=function(x){ return String(x||'').trim().toLowerCase(); };
           var acha=function(val,lista){ val=n(val); return (lista||[]).find(function(c){return n(c)===val;})||null; };
+          if(pf.embarcacao_id){ this.embarcacaoSel=String(pf.embarcacao_id); }
           this.$nextTick(()=>{
             if(pf.origem){ var o=acha(pf.origem,this.cidades); if(o) this.origemSel=o; }
             this.$nextTick(()=>{
               if(pf.destino){ var lista=(this.destinos&&this.destinos.length)?this.destinos:this.cidades; var d=acha(pf.destino,lista); if(d){ this.destinoSel=d; if(this.onRota) this.onRota(); } }
-              if(pf.nome && this.passageiros && this.passageiros[0]) this.passageiros[0].nome=pf.nome;
+              this.$nextTick(()=>{
+                if(pf.data){ this.viagemData=pf.data; if(typeof this.resolverLinha==='function') this.resolverLinha(); }
+                if(Array.isArray(pf.passageiros) && pf.passageiros.length){
+                  this.passageiros = pf.passageiros.map((px)=>{ var b=this.novoPax(); b.nome=px.nome||''; b.documento=px.documento||''; b.nascimento=px.nascimento||''; if(px.poltrona) b.poltrona=px.poltrona; if(b.nascimento && typeof this.aplicarIdade==='function') this.aplicarIdade(b); return b; });
+                } else if(pf.nome && this.passageiros && this.passageiros[0]){ this.passageiros[0].nome=pf.nome; }
+              });
             });
           });
         }catch(e){}

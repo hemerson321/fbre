@@ -65,6 +65,7 @@ class AtendimentoController extends Controller
             'respostas' => \App\Models\AtendResposta::where('ativo', true)->orderBy('ordem')->orderBy('titulo')->get(),
             'etiquetasTodas' => \App\Models\AtendEtiqueta::orderBy('nome')->get(),
             'agendadasConv' => \App\Models\AtendAgendada::where('conversa_id', $conversa->id)->where('status', 'pendente')->orderBy('enviar_em')->get(),
+            'autoLinks' => \App\Models\AutoLink::where('conversa_id', $conversa->id)->orderByDesc('id')->limit(5)->get(),
         ]);
     }
 
