@@ -154,7 +154,7 @@
         <span x-show="venda&&venda.passageiros">👤 <span x-text="venda.passageiros+'x'"></span></span>
         <span x-show="venda&&venda.pref">🪑 <span x-text="venda.pref"></span></span>
         <span x-show="venda&&venda.poltronas&&venda.poltronas.length" class="font-bold text-cyan-700">💺 <span x-text="(venda.poltronas||[]).join(', ')"></span></span>
-        <button type="button" @click="tab='vender'; painel=true" class="ml-auto text-cyan-700 font-bold underline">abrir venda →</button>
+        <button type="button" @click="tab='vender'; painel=true; abrirVenda()" class="ml-auto text-cyan-700 font-bold underline">abrir venda →</button>
       </div>
 
       {{-- mensagens --}}
