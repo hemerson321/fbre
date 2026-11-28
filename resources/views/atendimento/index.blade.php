@@ -393,7 +393,14 @@ function atd(id, ultimoId, vendaIni){
       if(el){ el.classList.remove('opacity-40','pointer-events-none'); delete el.dataset.busy; }
     },
 
-    vendaUrl(){ var v=this.venda||{}; var q=new URLSearchParams(); if(v.origem)q.set('origem',v.origem); if(v.destino)q.set('destino',v.destino); if(v.data)q.set('data',v.data); if(v.poltronas&&v.poltronas.length)q.set('poltrona',v.poltronas[0]); if(v.cliente)q.set('nome',v.cliente); q.set('tel','{{ $sel->cliente_telefone }}'); q.set('embed','1'); return '{{ route('passagens.create') }}?'+q.toString(); },
+    vendaUrl(){
+      @php $preAuto = ($autoLinks ?? collect())->first(fn($a)=>in_array($a->status,['aguardando','cadastro'])); @endphp
+      @if($preAuto)
+      // tem pré-cadastro do link pendente: abre a venda já preenchida (passageiros, poltrona e valor)
+      return '{{ route('passagens.create') }}?pre={{ $preAuto->id }}&embed=1';
+      @endif
+      var v=this.venda||{}; var q=new URLSearchParams(); if(v.origem)q.set('origem',v.origem); if(v.destino)q.set('destino',v.destino); if(v.data)q.set('data',v.data); if(v.poltronas&&v.poltronas.length)q.set('poltrona',v.poltronas[0]); if(v.cliente)q.set('nome',v.cliente); q.set('tel','{{ $sel->cliente_telefone }}'); q.set('embed','1'); return '{{ route('passagens.create') }}?'+q.toString();
+    },
     abrirVenda(){ if(this.vendaSrc) return; this.vendaLoaded=false; this.vendaSrc=this.vendaUrl(); setTimeout(()=>{ this.vendaLoaded=true; }, 2500); },
 
     async puxar(){

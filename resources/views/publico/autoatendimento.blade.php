@@ -125,19 +125,19 @@ function fmtDoc(v){const d=soDig(v);
 function cpfValido(v){const c=soDig(v);if(c.length!==11||/^(\d)\1{10}$/.test(c))return false;
   let s=0;for(let i=0;i<9;i++)s+=+c[i]*(10-i);let r=(s*10)%11;if(r===10)r=0;if(r!==+c[9])return false;
   s=0;for(let i=0;i<10;i++)s+=+c[i]*(11-i);r=(s*10)%11;if(r===10)r=0;return r===+c[10];}
-function docOk(v){const d=soDig(v);if(d.length===11)return cpfValido(v);return d.length>=5;}
+function docOk(v,tipo){if((tipo||'CPF')==='CPF'){return cpfValido(v);}return String(v||'').trim().length>=3;}
 function fmtData(v){const d=soDig(v).slice(0,8);if(d.length>4)return d.slice(0,2)+'/'+d.slice(2,4)+'/'+d.slice(4);if(d.length>2)return d.slice(0,2)+'/'+d.slice(2);return d;}
 function dataBrOk(v){const m=/^(\d{2})\/(\d{2})\/(\d{4})$/.exec((v||'').trim());if(!m)return false;const dd=+m[1],mm=+m[2],yy=+m[3];if(mm<1||mm>12||dd<1||dd>31||yy<1900||yy>2100)return false;const dt=new Date(yy,mm-1,dd);return dt.getFullYear()===yy&&dt.getMonth()===mm-1&&dt.getDate()===dd;}
 function brToIso(v){const m=/^(\d{2})\/(\d{2})\/(\d{4})$/.exec((v||'').trim());return m?(m[3]+'-'+m[2]+'-'+m[1]):'';}
 function toast(msg){let t=document.getElementById('toast');if(!t){t=document.createElement('div');t.id='toast';t.style.cssText='position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#111;color:#fff;padding:10px 16px;border-radius:12px;font-size:13px;font-weight:700;z-index:99;opacity:0;transition:.2s';document.body.appendChild(t);}t.textContent=msg;t.style.opacity='1';clearTimeout(window._tt);window._tt=setTimeout(()=>{t.style.opacity='0';},1800);}
 function copiarPix(){var el=document.getElementById('cc');var t=((el||{}).textContent||'').trim();if(!t)return;function fb(){try{var r=document.createRange();r.selectNode(el);var sx=getSelection();sx.removeAllRanges();sx.addRange(r);document.execCommand('copy');sx.removeAllRanges();toast('✅ Código PIX copiado!');}catch(e){toast('Selecione e copie o código.');}}if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(()=>toast('✅ Código PIX copiado!')).catch(fb);}else fb();}
-function markDoc(i,inp){const m=document.getElementById('dm'+i);if(!m)return;const v=pax[i].cpf;const d=soDig(v);
+function markDoc(i,inp){const m=document.getElementById('dm'+i);if(!m)return;const v=pax[i].cpf;const tipo=pax[i].doc||'CPF';
   if(!v){m.innerHTML='';return;}
-  if(d.length===11){m.innerHTML=cpfValido(v)?'<span style="color:#166534">✓ CPF válido</span>':'<span style="color:#dc2626">✗ CPF inválido</span>';}
-  else{m.innerHTML=d.length>=5?'<span style="color:#667">documento registrado</span>':'<span style="color:#dc2626">documento muito curto</span>';}}
+  if(tipo==='CPF'){m.innerHTML=cpfValido(v)?'<span style="color:#166534">✓ CPF válido</span>':'<span style="color:#dc2626">✗ CPF inválido</span>';}
+  else{m.innerHTML=String(v).trim().length>=3?'<span style="color:#667">documento registrado</span>':'<span style="color:#dc2626">documento muito curto</span>';}}
 let step=1, pickFor=0, mapa=null, calMonth=null;
 let sel={origem:'',destino:'',transporte:null,data:''};
-let pax=[{nome:'',cpf:'',nasc:'',seat:''}];
+let pax=[{nome:'',doc:'CPF',cpf:'',nasc:'',seat:''}];
 
 const el=id=>document.getElementById(id);
 function setStep(n){step=n;['s1','s2','s3'].forEach((id,i)=>el(id).classList.toggle('on',i<n));render();window.scrollTo(0,0);}
@@ -224,7 +224,12 @@ function render2(){
       <div class="ph"><b>Passageiro ${i+1}</b>${pax.length>1?`<button class="rm" onclick="delPax(${i})">remover</button>`:''}</div>
       <input class="fld" placeholder="Nome completo" value="${p.nome}" oninput="pax[${i}].nome=this.value">
       <div class="gap"></div>
-      <input class="fld" inputmode="numeric" placeholder="CPF ou documento (só números)" value="${p.cpf}" oninput="pax[${i}].cpf=this.value=fmtDoc(this.value); markDoc(${i})" onblur="markDoc(${i})">
+      <label class="minilbl">Documento</label>
+      <select class="fld" onchange="pax[${i}].doc=this.value; pax[${i}].cpf=''; render2()">
+        ${['CPF','RG','CNH','Certidão','Passaporte'].map(o=>`<option ${((p.doc||'CPF')===o)?'selected':''}>${o}</option>`).join('')}
+      </select>
+      <div class="gap"></div>
+      <input class="fld" ${((p.doc||'CPF')==='CPF')?'inputmode="numeric"':''} placeholder="${((p.doc||'CPF')==='CPF')?'Número do CPF':('Número do '+(p.doc||'documento'))}" value="${p.cpf}" oninput="pax[${i}].cpf=this.value=((pax[${i}].doc||'CPF')==='CPF'?fmtDoc(this.value):this.value); markDoc(${i})" onblur="markDoc(${i})">
       <div class="docmsg" id="dm${i}"></div>
       <div class="gap"></div>
       <label class="minilbl">Data de nascimento</label>
@@ -236,12 +241,12 @@ function render2(){
     <button class="btn" onclick="go3()">Continuar →</button>
     <button class="btn ghost" onclick="setStep(1)">← Voltar</button>`;
 }
-function addPax(){pax.push({nome:'',cpf:'',nasc:'',seat:''});render2();}
+function addPax(){pax.push({nome:'',doc:'CPF',cpf:'',nasc:'',seat:''});render2();}
 function delPax(i){pax.splice(i,1);render2();}
 function go3(){
   for(const p of pax){
     if(!p.nome.trim()) return showErr('erro2','Preencha o nome de todos os passageiros.');
-    if(!docOk(p.cpf)) return showErr('erro2','Documento inválido. Confira o CPF/documento.');
+    if(!docOk(p.cpf,p.doc)) return showErr('erro2', (p.doc||'CPF')==='CPF' ? 'CPF inválido. Confira o número.' : 'Preencha o número do documento.');
     if(!dataBrOk(p.nasc)) return showErr('erro2','Data de nascimento inválida. Use dd/mm/aaaa.');
   }
   if(sel.transporte.poltrona && CLIENTE_POL){ for(const p of pax){ if(!p.seat){return showErr('erro2','Escolha a poltrona de cada passageiro.');} } }
@@ -291,7 +296,7 @@ async function finalizar(){
   const b=el('bfin'); b.disabled=true; b.textContent='Gerando…';
   try{
     const body={origem:sel.origem,destino:sel.destino,data:sel.data,lancha:sel.transporte.nome,
-      passageiros:pax.map(p=>({nome:p.nome,cpf:p.cpf,nascimento:brToIso(p.nasc),poltrona:p.seat}))};
+      passageiros:pax.map(p=>({nome:p.nome,doc_tipo:p.doc,cpf:p.cpf,nascimento:brToIso(p.nasc),poltrona:p.seat}))};
     const r=await fetch(URL_FIN,{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-TOKEN':CSRF},body:JSON.stringify(body)});
     const j=await r.json();
     if(!j.ok){ b.disabled=false; b.textContent='Finalizar e gerar PIX'; return showErr('erro3',j.erro||'Não consegui finalizar.'); }

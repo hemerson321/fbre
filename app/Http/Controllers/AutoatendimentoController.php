@@ -297,6 +297,7 @@ class AutoatendimentoController extends Controller
             'passageiros' => 'required|array|min:1',
             'passageiros.*.nome' => 'required|string|max:120',
             'passageiros.*.cpf' => 'required|string|max:25',
+            'passageiros.*.doc_tipo' => 'nullable|string|max:20',
             'passageiros.*.nascimento' => 'required|date',
             'passageiros.*.poltrona' => 'nullable|string|max:10',
         ]);
@@ -354,6 +355,7 @@ class AutoatendimentoController extends Controller
         $passageiros = array_map(fn ($px) => [
             'nome' => trim((string) $px['nome']),
             'documento' => trim((string) ($px['cpf'] ?? '')) ?: null,
+            'doc_tipo' => trim((string) ($px['doc_tipo'] ?? '')) ?: null,
             'nascimento' => trim((string) ($px['nascimento'] ?? '')) ?: null,
         ], $data['passageiros']);
 

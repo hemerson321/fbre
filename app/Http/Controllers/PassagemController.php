@@ -171,7 +171,7 @@ class PassagemController extends Controller
                     'embarcacao_id' => $emb?->id,
                     'auto_link_id' => $al->id,
                     'passageiros' => array_values(array_map(function ($px, $i) use ($pols) {
-                        return ['nome' => $px['nome'] ?? '', 'documento' => $px['documento'] ?? '', 'nascimento' => $px['nascimento'] ?? '', 'poltrona' => $pols[$i] ?? ''];
+                        return ['nome' => $px['nome'] ?? '', 'documento' => $px['documento'] ?? '', 'doc_tipo' => $px['doc_tipo'] ?? '', 'nascimento' => $px['nascimento'] ?? '', 'poltrona' => $pols[$i] ?? ''];
                     }, (array) ($d['passageiros'] ?? []), array_keys((array) ($d['passageiros'] ?? [])))),
                 ];
             }
