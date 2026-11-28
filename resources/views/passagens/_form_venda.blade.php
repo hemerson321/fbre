@@ -147,7 +147,7 @@
   </div>
 
   {{-- COLUNA 2: passageiros --}}
-  <section class="sec lg:col-span-6">
+  <section id="secPassageiros" class="sec lg:col-span-6">
     <div class="sec-h">
       <span class="n">3</span><span class="ic">🎫</span><span class="t">Passageiros</span>
       <span class="ml-auto text-[13px] font-bold shrink-0">(<span x-text="passageiros.length"></span>)</span>

@@ -161,7 +161,7 @@
         <span x-show="venda&&venda.passageiros">👤 <span x-text="venda.passageiros+'x'"></span></span>
         <span x-show="venda&&venda.pref">🪑 <span x-text="venda.pref"></span></span>
         <span x-show="venda&&venda.poltronas&&venda.poltronas.length" class="font-bold text-cyan-700">💺 <span x-text="(venda.poltronas||[]).join(', ')"></span></span>
-        <button type="button" @click="tab='vender'; painel=true; abrirVenda()" class="ml-auto text-cyan-700 font-bold underline">abrir venda →</button>
+        <button type="button" @click="tab='vender'; painel=true; focarPassageiro()" class="ml-auto text-cyan-700 font-bold underline">abrir venda →</button>
       </div>
 
       {{-- mensagens --}}
@@ -211,12 +211,12 @@
     </section>
 
     {{-- ---------- PAINEL DIREITO (abas) ---------- --}}
-    <aside class="w-[370px] shrink-0 flex-col card overflow-hidden hidden lg:flex"
-           :class="painel ? '!flex fixed lg:static inset-0 z-40 lg:z-auto w-full lg:w-[370px] rounded-none lg:rounded-2xl' : ''">
+    <aside class="w-[470px] shrink-0 flex-col card overflow-hidden hidden lg:flex"
+           :class="painel ? '!flex fixed lg:static inset-0 z-40 lg:z-auto w-full lg:w-[470px] rounded-none lg:rounded-2xl' : ''">
       {{-- abas --}}
       <div class="flex items-center gap-1 p-1.5 border-b bg-slate-50">
         <button type="button" class="atd-tab flex-1 rounded-lg px-2 py-2 text-sm font-bold text-slate-600" :data-on="tab==='rapidas'?1:0" :style="tab==='rapidas' ? 'background:var(--cor1)' : ''" @click="tab='rapidas'">⚡ Rápidas</button>
-        <button type="button" class="atd-tab flex-1 rounded-lg px-2 py-2 text-sm font-bold text-slate-600" :data-on="tab==='vender'?1:0" :style="tab==='vender' ? 'background:var(--cor2)' : ''" @click="tab='vender'; abrirVenda()">🎫 Vender</button>
+        <button type="button" class="atd-tab flex-1 rounded-lg px-2 py-2 text-sm font-bold text-slate-600" :data-on="tab==='vender'?1:0" :style="tab==='vender' ? 'background:var(--cor2)' : ''" @click="tab='vender'; focarPassageiro()">🎫 Vender</button>
         <button type="button" class="atd-tab flex-1 rounded-lg px-2 py-2 text-sm font-bold text-slate-600" :data-on="tab==='cliente'?1:0" :style="tab==='cliente' ? 'background:#334155' : ''" @click="tab='cliente'">👤 Cliente</button>
         <button type="button" @click="painel=false" class="lg:hidden btn btn-ghost btn-sm">✕</button>
       </div>
@@ -463,6 +463,7 @@ function atd(id, ultimoId, vendaIni){
       var v=this.venda||{}; var q=new URLSearchParams(); if(v.origem)q.set('origem',v.origem); if(v.destino)q.set('destino',v.destino); if(v.data)q.set('data',v.data); if(v.poltronas&&v.poltronas.length)q.set('poltrona',v.poltronas[0]); if(v.cliente)q.set('nome',v.cliente); q.set('tel','{{ $sel->cliente_telefone }}'); q.set('embed','1'); return '{{ route('passagens.create') }}?'+q.toString();
     },
     abrirVenda(){ if(!this.vendaSrc) this.vendaSrc=this.vendaUrl(); },
+    focarPassageiro(){ this.$nextTick(()=>{ setTimeout(()=>{ var e=document.getElementById('secPassageiros'); if(e&&e.scrollIntoView){ try{ e.scrollIntoView({behavior:'smooth',block:'start'}); }catch(_){ e.scrollIntoView(); } } }, 90); }); },
 
     async puxar(){
       try{
