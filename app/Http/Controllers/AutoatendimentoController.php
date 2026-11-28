@@ -334,17 +334,65 @@ class AutoatendimentoController extends Controller
         $conv->forceFill(['funil' => 'aguardando_pagamento'])->save();
 
         $pixChave = trim((string) ($empresa->pix ?? ''));
+        $copia = ''; $qr = null;
+        if ($pixChave !== '') {
+            $copia = $this->pixCopiaCola($pixChave, (string) $empresa->nomeExibicao(), (string) ($empresa->cidade ?? ''), $total, $link->token);
+            try { if (class_exists(\chillerlan\QRCode\QRCode::class)) $qr = (new \chillerlan\QRCode\QRCode())->render($copia); } catch (\Throwable $e) {}
+        }
         try {
             $this->atendimento->registrarSaida(
                 $conv,
-                "✅ Cadastro finalizado! Estamos aguardando o seu *comprovante de pagamento*.\n".
-                ($pixChave !== '' ? "PIX: {$pixChave}\n" : '').
-                "Sua poltrona fica reservada por {$min} minutos. É só pagar e mandar o comprovante aqui neste WhatsApp que um atendente confirma sua passagem. 🙏",
+                "✅ *Cadastro finalizado!* Para garantir sua passagem:\n".
+                "1) Pague o PIX (código abaixo).\n".
+                "2) Volte aqui no WhatsApp do atendimento e envie o *comprovante* de pagamento.\n\n".
+                "Sua poltrona fica reservada por {$min} minutos. Assim que recebermos o comprovante, um atendente confirma. 🙏",
                 'humano', null, 'Sistema'
             );
+            if ($copia !== '') $this->atendimento->registrarSaida($conv, $copia, 'humano', null, 'Sistema');
+            elseif ($pixChave !== '') $this->atendimento->registrarSaida($conv, 'PIX: '.$pixChave, 'humano', null, 'Sistema');
         } catch (\Throwable $e) {
         }
 
-        return response()->json(['ok' => true, 'modo' => 'estatico', 'pix' => $pixChave, 'total' => $total, 'minutos' => $min]);
+        return response()->json(['ok' => true, 'modo' => 'estatico', 'pix' => $pixChave, 'copia_cola' => $copia, 'qr' => $qr, 'total' => $total, 'minutos' => $min]);
+    }
+
+    /** Monta o PIX copia-e-cola (BR Code / EMV) estático a partir da chave da empresa. */
+    protected function pixCopiaCola(string $chave, string $nome, string $cidade, float $valor = 0, string $txid = '***'): string
+    {
+        $semAcento = fn (string $x) => (string) (@iconv('UTF-8', 'ASCII//TRANSLIT', $x) ?: $x);
+        $limpa = fn (string $x, int $n) => mb_substr(trim(preg_replace('/[^A-Za-z0-9 ]/', '', $semAcento($x))), 0, $n);
+        $tlv = fn (string $id, string $v) => $id.str_pad((string) strlen($v), 2, '0', STR_PAD_LEFT).$v;
+
+        $nome = strtoupper($limpa($nome, 25)) ?: 'RECEBEDOR';
+        $cidade = strtoupper($limpa($cidade, 15)) ?: 'BRASIL';
+        $txid = $limpa($txid, 25) ?: '***';
+
+        $mai = $tlv('00', 'br.gov.bcb.pix').$tlv('01', trim($chave));
+        $payload = $tlv('00', '01')
+            .$tlv('26', $mai)
+            .$tlv('52', '0000')
+            .$tlv('53', '986')
+            .($valor > 0 ? $tlv('54', number_format($valor, 2, '.', '')) : '')
+            .$tlv('58', 'BR')
+            .$tlv('59', $nome)
+            .$tlv('60', $cidade)
+            .$tlv('62', $tlv('05', $txid))
+            .'6304';
+
+        return $payload.$this->crc16($payload);
+    }
+
+    protected function crc16(string $s): string
+    {
+        $crc = 0xFFFF;
+        for ($i = 0, $n = strlen($s); $i < $n; $i++) {
+            $crc ^= ord($s[$i]) << 8;
+            for ($j = 0; $j < 8; $j++) {
+                $crc = ($crc & 0x8000) ? (($crc << 1) ^ 0x1021) : ($crc << 1);
+                $crc &= 0xFFFF;
+            }
+        }
+
+        return strtoupper(str_pad(dechex($crc), 4, '0', STR_PAD_LEFT));
     }
 }

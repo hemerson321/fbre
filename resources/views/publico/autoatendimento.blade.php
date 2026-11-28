@@ -126,6 +126,8 @@ function docOk(v){const d=soDig(v);if(d.length===11)return cpfValido(v);return d
 function fmtData(v){const d=soDig(v).slice(0,8);if(d.length>4)return d.slice(0,2)+'/'+d.slice(2,4)+'/'+d.slice(4);if(d.length>2)return d.slice(0,2)+'/'+d.slice(2);return d;}
 function dataBrOk(v){const m=/^(\d{2})\/(\d{2})\/(\d{4})$/.exec((v||'').trim());if(!m)return false;const dd=+m[1],mm=+m[2],yy=+m[3];if(mm<1||mm>12||dd<1||dd>31||yy<1900||yy>2100)return false;const dt=new Date(yy,mm-1,dd);return dt.getFullYear()===yy&&dt.getMonth()===mm-1&&dt.getDate()===dd;}
 function brToIso(v){const m=/^(\d{2})\/(\d{2})\/(\d{4})$/.exec((v||'').trim());return m?(m[3]+'-'+m[2]+'-'+m[1]):'';}
+function toast(msg){let t=document.getElementById('toast');if(!t){t=document.createElement('div');t.id='toast';t.style.cssText='position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#111;color:#fff;padding:10px 16px;border-radius:12px;font-size:13px;font-weight:700;z-index:99;opacity:0;transition:.2s';document.body.appendChild(t);}t.textContent=msg;t.style.opacity='1';clearTimeout(window._tt);window._tt=setTimeout(()=>{t.style.opacity='0';},1800);}
+function copiarPix(){var el=document.getElementById('cc');var t=((el||{}).textContent||'').trim();if(!t)return;function fb(){try{var r=document.createRange();r.selectNode(el);var sx=getSelection();sx.removeAllRanges();sx.addRange(r);document.execCommand('copy');sx.removeAllRanges();toast('✅ Código PIX copiado!');}catch(e){toast('Selecione e copie o código.');}}if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(()=>toast('✅ Código PIX copiado!')).catch(fb);}else fb();}
 function markDoc(i,inp){const m=document.getElementById('dm'+i);if(!m)return;const v=pax[i].cpf;const d=soDig(v);
   if(!v){m.innerHTML='';return;}
   if(d.length===11){m.innerHTML=cpfValido(v)?'<span style="color:#166534">✓ CPF válido</span>':'<span style="color:#dc2626">✗ CPF inválido</span>';}
@@ -297,13 +299,16 @@ async function finalizar(){
         ${j.qr_base64?`<img class="qr" src="data:image/png;base64,${j.qr_base64}">`:''}
         <div class="muted">PIX • ${brl(j.total)}</div>
         <div class="copia" id="cc">${j.copia_cola||''}</div>
-        <button class="btn ghost" onclick="navigator.clipboard&&navigator.clipboard.writeText(@json('').concat(el('cc').textContent))">Copiar código PIX</button>
-        <div class="note" style="margin-top:12px">✅ Assim que o pagamento cair, sua passagem chega automaticamente no WhatsApp${pax.length>1?' (um PDF por passageiro)':''}.</div>
+        <button class="btn" onclick="copiarPix()">📋 Copiar código PIX</button>
+        <div class="note wa" style="margin-top:12px">✅ Assim que o pagamento cair, sua passagem chega automaticamente no seu WhatsApp${pax.length>1?' (um PDF por passageiro)':''}.</div>
       </div>`;
     } else {
       res.innerHTML=`<div class="center" style="margin-top:14px">
-        <div class="note">✅ Cadastro finalizado! Enviamos no seu WhatsApp o pedido do <b>comprovante</b>.${j.pix?`<div class="copia" style="margin-top:8px">PIX: ${j.pix}</div>`:''}</div>
-        <div class="note" style="background:#fff7ed;border-color:#fed7aa;color:#9a3412;margin-top:10px">⏳ Sua poltrona fica reservada por ${j.minutos} min. Pague e mande o comprovante no WhatsApp que um atendente confirma.</div>
+        ${j.qr?`<img class="qr" src="${j.qr}">`:''}
+        <div class="muted">${j.total>0?('PIX • '+brl(j.total)):'Pague com PIX'}</div>
+        ${j.copia_cola?`<div class="copia" id="cc">${j.copia_cola}</div><button class="btn" onclick="copiarPix()">📋 Copiar código PIX</button>`:(j.pix?`<div class="copia">Chave PIX: ${j.pix}</div>`:'')}
+        <div class="note wa" style="margin-top:12px">📲 <b>Faça o pagamento</b> pelo PIX e volte ao <b>WhatsApp do atendimento</b> para enviar o <b>comprovante</b>. Um atendente confirma sua passagem.</div>
+        <div class="note" style="background:#fff7ed;border-color:#fed7aa;color:#9a3412;margin-top:8px">⏳ Sua poltrona fica reservada por ${j.minutos} min.</div>
       </div>`;
     }
   }catch(e){ b.disabled=false; b.textContent='Finalizar e gerar PIX'; showErr('erro3','Erro de conexão. Tente de novo.'); }
