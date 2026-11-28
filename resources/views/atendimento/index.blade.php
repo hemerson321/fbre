@@ -127,37 +127,6 @@
         @endforeach
       </div>
 
-      {{-- pré-cadastro (autoatendimento por link) --}}
-      @if(($autoLinks ?? collect())->isNotEmpty())
-      <div class="px-2.5 pt-2 space-y-1.5">
-        @foreach($autoLinks as $al)
-        @php
-          $d = $al->dados ?? [];
-          $cls = $al->status==='pago' ? 'bg-emerald-50 border-emerald-200' : (in_array($al->status,['aguardando']) ? 'bg-amber-50 border-amber-200' : ($al->status==='expirado' ? 'bg-slate-100 border-slate-200' : 'bg-sky-50 border-sky-200'));
-          $det = trim(($d['origem'] ?? '').' → '.($d['destino'] ?? ''));
-          if(!empty($d['data'])) { $det .= ' · '.\Illuminate\Support\Carbon::parse($d['data'])->format('d/m/Y'); }
-          $det .= ' · '.count($d['passageiros'] ?? []).' pax';
-          if(!empty($d['poltronas'])) { $det .= ' · '.implode(', ', $d['poltronas']); }
-        @endphp
-        <div class="rounded-xl border px-3 py-2 {{ $cls }}">
-          <div class="flex items-center justify-between gap-2">
-            <span class="font-bold text-sm">🔗 Pré-cadastro · {{ $al->statusLabel() }}</span>
-            <span class="text-[11px] text-slate-400">{{ $al->created_at->format('d/m H:i') }}</span>
-          </div>
-          @if($d)
-          <div class="text-[12px] text-slate-600 mt-0.5">{{ $det }}</div>
-          @endif
-          <div class="flex flex-wrap gap-2 mt-1.5">
-            @if(in_array($al->status, ['aguardando','cadastro']))
-            <a href="{{ route('passagens.create', ['pre' => $al->id]) }}" class="btn btn-primary btn-sm">Abrir no sistema para finalizar →</a>
-            @endif
-            <a href="{{ route('auto.form', ['token' => $al->token]) }}" target="_blank" class="btn btn-ghost btn-sm">Ver link do cliente</a>
-          </div>
-        </div>
-        @endforeach
-      </div>
-      @endif
-
       {{-- composer --}}
       <div class="border-t bg-white p-2.5">
         <div x-show="arqNome" x-cloak class="flex items-center gap-2 mb-1.5 text-xs bg-slate-100 rounded-lg px-2 py-1">
@@ -254,6 +223,37 @@
 
       {{-- ===== ABA CLIENTE ===== --}}
       <div x-show="tab==='cliente'" x-cloak class="flex-1 min-h-0 overflow-y-auto atd-scroll p-3 space-y-3">
+        {{-- pré-cadastros (autoatendimento por link) --}}
+        @if(($autoLinks ?? collect())->isNotEmpty())
+        <div class="space-y-1.5">
+          <div class="label">🔗 Pré-cadastros por link</div>
+          @foreach($autoLinks as $al)
+          @php
+            $d = $al->dados ?? [];
+            $cls = $al->status==='pago' ? 'bg-emerald-50 border-emerald-200' : (in_array($al->status,['aguardando']) ? 'bg-amber-50 border-amber-200' : ($al->status==='expirado' ? 'bg-slate-100 border-slate-200' : 'bg-sky-50 border-sky-200'));
+            $det = trim(($d['origem'] ?? '').' → '.($d['destino'] ?? ''));
+            if(!empty($d['data'])) { $det .= ' · '.\Illuminate\Support\Carbon::parse($d['data'])->format('d/m/Y'); }
+            $det .= ' · '.count($d['passageiros'] ?? []).' pax';
+            if(!empty($d['poltronas'])) { $det .= ' · '.implode(', ', $d['poltronas']); }
+          @endphp
+          <div class="rounded-xl border px-3 py-2 {{ $cls }}">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-bold text-[13px]">{{ $al->statusLabel() }}</span>
+              <span class="text-[11px] text-slate-400">{{ $al->created_at->format('d/m H:i') }}</span>
+            </div>
+            @if($d)
+            <div class="text-[12px] text-slate-600 mt-0.5">{{ $det }}</div>
+            @endif
+            <div class="flex flex-wrap gap-1.5 mt-1.5">
+              @if(in_array($al->status, ['aguardando','cadastro']))
+              <a href="{{ route('passagens.create', ['pre' => $al->id]) }}" class="btn btn-primary btn-sm">Finalizar no sistema →</a>
+              @endif
+              <a href="{{ route('auto.form', ['token' => $al->token]) }}" target="_blank" class="btn btn-ghost btn-sm">Ver link</a>
+            </div>
+          </div>
+          @endforeach
+        </div>
+        @endif
         {{-- contexto da venda --}}
         @if(!empty($sel->contexto['pref_poltrona']) || !empty($sel->contexto['poltronas_agente']))
         <div class="rounded-xl bg-sky-50 border border-sky-200 p-2.5 text-xs text-sky-800">
