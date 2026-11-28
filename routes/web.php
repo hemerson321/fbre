@@ -132,6 +132,11 @@ Route::middleware('auth')->group(function () {
     // Transferencia GLOBAL de transporte (Fase 1) — antes das rotas /passagens/{passagem}
     Route::get('/passagens/transferencia', [\App\Http\Controllers\PassagemController::class, 'transferencia'])->name('passagens.transferencia')->middleware('perm:admin');
     Route::post('/passagens/transferencia', [\App\Http\Controllers\PassagemController::class, 'transferenciaProcessar'])->name('passagens.transferencia.processar')->middleware('perm:admin');
+    // Ferramentas → importar manifesto em PDF do sistema antigo (sem IA)
+    Route::get('/ferramentas/importar-pdf', [\App\Http\Controllers\ImportacaoController::class, 'index'])->name('importacao.index')->middleware('perm:admin');
+    Route::post('/ferramentas/importar-pdf/analisar', [\App\Http\Controllers\ImportacaoController::class, 'analisar'])->name('importacao.analisar')->middleware('perm:admin');
+    Route::post('/ferramentas/importar-pdf/importar', [\App\Http\Controllers\ImportacaoController::class, 'importar'])->name('importacao.importar')->middleware('perm:admin');
+    Route::delete('/ferramentas/importar-pdf/{importacao}', [\App\Http\Controllers\ImportacaoController::class, 'excluir'])->name('importacao.excluir')->middleware('perm:admin');
 
     // Travar poltronas (não vendáveis) — antes das rotas /passagens/{passagem}
     Route::get('/passagens/travar-poltronas', [\App\Http\Controllers\PassagemController::class, 'bloqueios'])->name('passagens.bloqueios')->middleware('perm:passagem');
