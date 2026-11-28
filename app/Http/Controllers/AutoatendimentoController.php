@@ -338,10 +338,9 @@ class AutoatendimentoController extends Controller
                 $msg = $ocup !== '' ? 'Estas poltronas já foram ocupadas: '.$ocup.'. Escolha outras.' : 'Não consegui reservar as poltronas. Escolha outras.';
                 return response()->json(['ok' => false, 'erro' => $msg], 422);
             }
-        } elseif ($usaPol && ! $clientePol) {
-            // cliente não escolhe: o sistema reserva automaticamente (o operador pode trocar depois)
-            $auto = $this->vagas->atribuir($origem, $destino, $dataV, 'janela', $n, (int) $conv->id, $lancha);
-            $pedidas = array_values((array) ($auto['seats'] ?? []));
+        } else {
+            // cliente não escolhe poltrona: nada é reservado no link — o operador escolhe ao finalizar a venda
+            $pedidas = [];
         }
         if ($usaPol && $pedidas) {
             try { $this->vagas->renovarConversa((int) $conv->id, $link->pix_tipo === 'estatico' ? $holdMin : 30); } catch (\Throwable $e) {}
@@ -462,7 +461,7 @@ class AutoatendimentoController extends Controller
                 "✅ *Cadastro finalizado!* Para garantir sua passagem:\n".
                 "1) Pague o PIX (código abaixo).\n".
                 "2) Volte aqui no WhatsApp do atendimento e envie o *comprovante* de pagamento.\n\n".
-                "Sua poltrona fica reservada por {$min} minutos. Assim que recebermos o comprovante, um atendente confirma. 🙏",
+                ($pedidas ? "Sua poltrona fica reservada por {$min} minutos. " : '')."Assim que recebermos o comprovante, um atendente confirma sua passagem. 🙏",
                 'humano', null, 'Sistema'
             );
             if ($copia !== '') $this->atendimento->registrarSaida($conv, $copia, 'humano', null, 'Sistema');

@@ -93,6 +93,27 @@ class AtendimentoController extends Controller
         ]));
     }
 
+    /** Pré-cadastro do link mais recente da conversa (pra preencher a aba Vender na hora que abre). */
+    public function prefill(Conversa $conversa)
+    {
+        abort_unless($conversa->empresa_id === Tenant::id(), 404);
+        $pend = \App\Models\AutoLink::where('conversa_id', $conversa->id)->whereIn('status', ['aguardando', 'cadastro'])->orderByDesc('id')->get();
+        $al = $pend->first(fn ($a) => ! empty($a->dados['passageiros'] ?? []));
+        if (! $al) return response()->json(['prefill' => null]);
+        $d = $al->dados ?? [];
+        $pols = array_values((array) ($d['poltronas'] ?? []));
+        $emb = \App\Models\Embarcacao::where('nome', (string) ($d['lancha'] ?? ''))->first();
+        $pax = [];
+        foreach (array_values((array) ($d['passageiros'] ?? [])) as $i => $px) {
+            $pax[] = ['nome' => $px['nome'] ?? '', 'documento' => $px['documento'] ?? '', 'doc_tipo' => $px['doc_tipo'] ?? '', 'nascimento' => $px['nascimento'] ?? '', 'poltrona' => $pols[$i] ?? ''];
+        }
+        return response()->json(['prefill' => [
+            'origem' => (string) ($d['origem'] ?? ''), 'destino' => (string) ($d['destino'] ?? ''),
+            'data' => $d['data'] ?? null, 'embarcacao_id' => $emb?->id, 'auto_link_id' => $al->id,
+            'passageiros' => $pax,
+        ]]);
+    }
+
     public function destroyConversa(Conversa $conversa)
     {
         abort_unless($conversa->empresa_id === Tenant::id(), 404);

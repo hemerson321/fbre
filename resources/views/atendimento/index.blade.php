@@ -431,7 +431,19 @@ function atd(id, ultimoId, vendaIni){
       var v=this.venda||{}; var q=new URLSearchParams(); if(v.origem)q.set('origem',v.origem); if(v.destino)q.set('destino',v.destino); if(v.data)q.set('data',v.data); if(v.poltronas&&v.poltronas.length)q.set('poltrona',v.poltronas[0]); if(v.cliente)q.set('nome',v.cliente); q.set('tel','{{ $sel->cliente_telefone }}'); q.set('embed','1'); return '{{ route('passagens.create') }}?'+q.toString();
     },
     abrirVenda(){ if(!this.vendaSrc) this.vendaSrc=this.vendaUrl(); },
-    focarPassageiro(){ this.$nextTick(()=>{ setTimeout(()=>{ var e=document.getElementById('secPassageiros'); if(e&&e.scrollIntoView){ try{ e.scrollIntoView({behavior:'smooth',block:'start'}); }catch(_){ e.scrollIntoView(); } } }, 90); }); },
+    async atualizarPrefill(){
+      try{
+        const r = await fetch('{{ route('atendimento.prefill',$sel) }}',{headers:{'Accept':'application/json','X-Requested-With':'fetch'},credentials:'same-origin'});
+        const j = await r.json(); const pf = j && j.prefill; if(!pf) return;
+        const f = document.querySelector('.venda-inline form'); const c = f && f._x_dataStack && f._x_dataStack[0];
+        if(!c || typeof c.aplicarPrefill!=='function') return;
+        if(c._preAplicado===pf.auto_link_id) return;
+        const temNome=(c.passageiros||[]).some(p=>(p.nome||'').trim());
+        if(temNome && window.FBRE_PREFILL && window.FBRE_PREFILL.auto_link_id===pf.auto_link_id){ c._preAplicado=pf.auto_link_id; return; }
+        window.FBRE_PREFILL=pf; c._preAplicado=pf.auto_link_id; c.aplicarPrefill();
+      }catch(e){}
+    },
+    focarPassageiro(){ this.atualizarPrefill(); this.$nextTick(()=>{ setTimeout(()=>{ var e=document.getElementById('secPassageiros'); if(e&&e.scrollIntoView){ try{ e.scrollIntoView({behavior:'smooth',block:'start'}); }catch(_){ e.scrollIntoView(); } } }, 90); }); },
     _del(url){ return fetch(url,{method:'POST',headers:{'X-CSRF-TOKEN':FBRE.csrf,'Accept':'application/json'},credentials:'same-origin'}).catch(()=>{}); },
     async delConversa(){ if(!confirm('Apagar esta conversa e todas as mensagens? Não dá pra desfazer.')) return; await this._del('{{ route('atendimento.conversa.destroy',$sel) }}'); window.location.href='{{ route('atendimento.index') }}'; },
     async delConversasTodas(){ if(!confirm('APAGAR TODAS as conversas do atendimento? Remove tudo e não dá pra desfazer.')) return; if(!confirm('Tem certeza mesmo? Isso apaga TODAS as conversas.')) return; await this._del('{{ route('atendimento.conversas.destroy-todas') }}'); window.location.href='{{ route('atendimento.index') }}'; },
