@@ -325,6 +325,15 @@
       recalcularDatas(){
         const _n=x=>String(x||'').trim().toLowerCase();
         let p=this.paradasInfo.find(x=>_n(x.n)===_n(this.origemSel))||this.paradasInfo[0];
+        const fx=this.datasFixasAtual;
+        if(fx){
+          this.viagemDia = (p && p.d!==null && p.d!==undefined && p.d!=='') ? Number(p.d) : null;
+          this.viagemHora = (p && p.h) ? p.h : '';
+          const prox = fx.find(d=>d>=this.hojeISO) || fx[fx.length-1];
+          this.viagemData = prox;
+          this.$nextTick(()=>{ this.viagemLabel=this.rotulo(prox); });
+          return;
+        }
         if(!p || p.d===null||p.d===undefined||p.d===''){ this.viagemDia=null; this.viagemData=''; this.viagemLabel=''; return; }
         this.viagemDia=Number(p.d); this.viagemHora=p.h||'';
         this.viagemData=this.proximaViagem(this.viagemDia);
@@ -347,12 +356,12 @@
         if(!this.calMes) return [];
         const ano=this.calMes.getFullYear(), mes=this.calMes.getMonth();
         const ini=new Date(ano,mes,1); ini.setDate(1-ini.getDay());
-        const md=this.mapaDias; const cur=this.embarcacaoSel?String(this.embarcacaoSel):''; const out=[];
+        const md=this.mapaDias; const cur=this.embarcacaoSel?String(this.embarcacaoSel):''; const fxA=this.datasFixasAtual; const fxSet=fxA?new Set(fxA):null; const out=[];
         for(let i=0;i<42;i++){ const d=new Date(ini); d.setDate(ini.getDate()+i); const iso=this.isoLocal(d); const outroMes=d.getMonth()!==mes; const w=d.getDay();
           const dataOk=(this.podeRetroativo || iso>=this.hojeISO) && (!this.maxVendaISO || iso<=this.maxVendaISO);
           const diasW=(!outroMes && md[w]) ? md[w] : [];
-          const temAtual=cur ? diasW.some(o=>String(o.embId)===cur) : diasW.length>0; // dia normal desta lancha (azul)
-          const valido=dataOk && !outroMes; // operador pode escolher QUALQUER dia do mês
+          const temAtual=fxSet ? fxSet.has(iso) : (cur ? diasW.some(o=>String(o.embId)===cur) : diasW.length>0); // dia de viagem desta lancha (azul)
+          const valido=!outroMes && (fxSet ? (fxSet.has(iso) && (this.podeRetroativo || iso>=this.hojeISO)) : dataOk); // com datas fixas só elas valem; senão qualquer dia
           out.push({iso,dia:d.getDate(),valido,viagens:[],temAtual,outroMes,sel:iso===this.viagemData}); }
         return out;
       },
@@ -366,6 +375,10 @@
         const emb=this.embarcacaoSel?String(this.embarcacaoSel):'';
         if(!emb) return [];
         return this.linhas.filter(L=>String(L.embarcacao_id||'')===emb);
+      },
+      get datasFixasAtual(){
+        for(const L of this.linhasTransporte){ if(L.datas_fixas && L.datas_fixas.length) return L.datas_fixas.map(d=>String(d).slice(0,10)).sort(); }
+        return null;
       },
       get origens(){
         const Ls=this.linhasTransporte;

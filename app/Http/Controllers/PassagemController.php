@@ -153,6 +153,7 @@ class PassagemController extends Controller
             'nome' => $r->nome,
             'embarcacao_id' => $r->embarcacao_id,
             'paradas' => $r->paradas->map(fn ($p) => ['n' => $p->localidade, 'd' => $p->dia_semana, 'h' => $p->hora ? substr($p->hora, 0, 5) : null])->values(),
+            'datas_fixas' => $r->datasFixasAtivas(),
         ])->values();
 
         // Pré-preenchimento (botão "Vender" do Atendimento, ou pré-cadastro do autoatendimento). Não afeta a venda normal.
@@ -325,6 +326,7 @@ class PassagemController extends Controller
         $linhas = $rotas->map(fn ($r) => [
             'id' => $r->id, 'nome' => $r->nome,
             'paradas' => $r->paradas->map(fn ($pp) => ['n' => $pp->localidade, 'd' => $pp->dia_semana, 'h' => $pp->hora ? substr($pp->hora, 0, 5) : null])->values(),
+            'datas_fixas' => $r->datasFixasAtivas(),
         ])->values();
 
         return view('passagens.camarote', [
@@ -829,6 +831,8 @@ class PassagemController extends Controller
             ? \App\Models\Rota::paraSelecao()->map(fn ($r) => [
                 'id' => $r->id, 'nome' => $r->nome, 'embarcacao_id' => $r->embarcacao_id,
                 'paradas' => $r->paradas->map(fn ($p) => ['n' => $p->localidade, 'd' => $p->dia_semana, 'h' => $p->hora ? substr($p->hora, 0, 5) : null])->values(),
+                'datas_fixas' => $r->datasFixasAtivas(),
+            'datas_fixas' => $r->datasFixasAtivas(),
               ])->values()
             : collect();
         return view('passagens.show', ['p' => $passagem, 'meios' => Pagamento::MEIOS, 'linhasShow' => $linhasShow]);
