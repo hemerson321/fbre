@@ -91,12 +91,42 @@ class AutoatendimentoController extends Controller
         if (! $this->linkAtivo($link)) {
             return view('publico.auto-fim', ['empresa' => $empresa, 'link' => $link]);
         }
+        $horas = max(1, (int) $empresa->config('autoatend_link_horas', 1));
+        $expiraEm = $link->created_at ? $link->created_at->copy()->addHours($horas) : null;
+
+        // se o cadastro já foi feito, reabrir o link vai direto pro pagamento
+        $retomar = in_array($link->status, ['cadastro', 'aguardando'], true) ? $this->retomarPagamento($link) : null;
 
         return view('publico.autoatendimento', [
             'empresa' => $empresa,
             'link' => $link,
             'trechos' => $this->trechos(),
+            'retomar' => $retomar,
+            'expira_em' => $expiraEm?->toIso8601String(),
         ]);
+    }
+
+    /** Monta de novo a tela de pagamento (quando o cliente reabre o link já cadastrado). */
+    protected function retomarPagamento(AutoLink $link): ?array
+    {
+        $empresa = Tenant::empresa();
+        $d = $link->dados ?? [];
+        $total = (float) ($d['total'] ?? 0);
+        $resumo = [
+            'origem' => $d['origem'] ?? '', 'destino' => $d['destino'] ?? '',
+            'data' => $d['data'] ?? '', 'lancha' => $d['lancha'] ?? '',
+            'pax' => count($d['passageiros'] ?? []), 'poltronas' => $d['poltronas'] ?? [],
+        ];
+        if ($link->pix_tipo === 'estatico' || $link->status === 'aguardando') {
+            $pixChave = trim((string) ($empresa->pix ?? ''));
+            $copia = $pixChave !== '' ? $this->pixCopiaCola($pixChave, (string) $empresa->nomeExibicao(), (string) ($empresa->cidade ?? ''), $total, $link->token) : '';
+            $qr = null;
+            try { if ($copia !== '' && class_exists(\chillerlan\QRCode\QRCode::class)) $qr = (new \chillerlan\QRCode\QRCode())->render($copia); } catch (\Throwable $e) {}
+            $min = $link->expira_em ? max(0, (int) ceil(now()->diffInSeconds($link->expira_em, false) / 60)) : 0;
+            return ['modo' => 'estatico', 'copia_cola' => $copia, 'qr' => $qr, 'pix' => $pixChave, 'total' => $total, 'minutos' => $min, 'resumo' => $resumo];
+        }
+        $cob = $link->cobranca_id ? \App\Models\Cobranca::find($link->cobranca_id) : null;
+        return ['modo' => 'dinamico', 'copia_cola' => $cob?->qr_copia_cola ?? '', 'qr_base64' => $cob?->qr_base64 ?? null, 'total' => $total, 'resumo' => $resumo];
     }
 
     /** Monta origem→destino→transportes(datas, preço) a partir das rotas ativas. */

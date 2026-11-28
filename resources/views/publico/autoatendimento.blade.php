@@ -109,6 +109,8 @@ const TOKEN=@json($link->token), PIXTIPO=@json($link->pix_tipo);
 const TRECHOS=@json($trechos);
 const URL_POL=@json(route('auto.poltronas',['token'=>$link->token]));
 const URL_FIN=@json(route('auto.finalizar',['token'=>$link->token]));
+const RETOMAR=@json($retomar ?? null);
+const LINK_EXPIRA=@json($expira_em ?? null);
 const CSRF=document.querySelector('meta[name=csrf-token]').content;
 const CLIENTE_POL=@json((bool) $empresa->config('autoatend_cliente_poltrona', true));
 function soDig(x){return (x||'').replace(/\D/g,'');}
@@ -293,27 +295,56 @@ async function finalizar(){
     const j=await r.json();
     if(!j.ok){ b.disabled=false; b.textContent='Finalizar e gerar PIX'; return showErr('erro3',j.erro||'Não consegui finalizar.'); }
     b.style.display='none';
-    const res=el('resultado');
-    if(j.modo==='dinamico'){
-      res.innerHTML=`<div class="center" style="margin-top:14px">
-        ${j.qr_base64?`<img class="qr" src="data:image/png;base64,${j.qr_base64}">`:''}
-        <div class="muted">PIX • ${brl(j.total)}</div>
-        <div class="copia" id="cc">${j.copia_cola||''}</div>
-        <button class="btn" onclick="copiarPix()">📋 Copiar código PIX</button>
-        <div class="note wa" style="margin-top:12px">✅ Assim que o pagamento cair, sua passagem chega automaticamente no seu WhatsApp${pax.length>1?' (um PDF por passageiro)':''}.</div>
-      </div>`;
-    } else {
-      res.innerHTML=`<div class="center" style="margin-top:14px">
-        ${j.qr?`<img class="qr" src="${j.qr}">`:''}
-        <div class="muted">${j.total>0?('PIX • '+brl(j.total)):'Pague com PIX'}</div>
-        ${j.copia_cola?`<div class="copia" id="cc">${j.copia_cola}</div><button class="btn" onclick="copiarPix()">📋 Copiar código PIX</button>`:(j.pix?`<div class="copia">Chave PIX: ${j.pix}</div>`:'')}
-        <div class="note wa" style="margin-top:12px">📲 <b>Faça o pagamento</b> pelo PIX e volte ao <b>WhatsApp do atendimento</b> para enviar o <b>comprovante</b>. Um atendente confirma sua passagem.</div>
-        <div class="note" style="background:#fff7ed;border-color:#fed7aa;color:#9a3412;margin-top:8px">⏳ Sua poltrona fica reservada por ${j.minutos} min.</div>
-      </div>`;
-    }
+    renderPagamento(j, el('resultado'));
   }catch(e){ b.disabled=false; b.textContent='Finalizar e gerar PIX'; showErr('erro3','Erro de conexão. Tente de novo.'); }
 }
-render();
+function renderPagamento(j,res){
+  const npax = j.resumo ? (j.resumo.pax||1) : pax.length;
+  if(j.modo==='dinamico'){
+    res.innerHTML=`<div class="center" style="margin-top:14px">
+      ${j.qr_base64?`<img class="qr" src="data:image/png;base64,${j.qr_base64}">`:''}
+      <div class="muted">PIX • ${brl(j.total)}</div>
+      <div class="copia" id="cc">${j.copia_cola||''}</div>
+      <button class="btn" onclick="copiarPix()">📋 Copiar código PIX</button>
+      <div class="note wa" style="margin-top:12px">✅ Assim que o pagamento cair, sua passagem chega automaticamente no seu WhatsApp${npax>1?' (um PDF por passageiro)':''}.</div>
+    </div>`;
+  } else {
+    res.innerHTML=`<div class="center" style="margin-top:14px">
+      ${j.qr?`<img class="qr" src="${j.qr}">`:''}
+      <div class="muted">${j.total>0?('PIX • '+brl(j.total)):'Pague com PIX'}</div>
+      ${j.copia_cola?`<div class="copia" id="cc">${j.copia_cola}</div><button class="btn" onclick="copiarPix()">📋 Copiar código PIX</button>`:(j.pix?`<div class="copia">Chave PIX: ${j.pix}</div>`:'')}
+      <div class="note wa" style="margin-top:12px">📲 <b>Faça o pagamento</b> pelo PIX e volte ao <b>WhatsApp do atendimento</b> para enviar o <b>comprovante</b>. Um atendente confirma sua passagem.</div>
+      ${j.minutos?`<div class="note" style="background:#fff7ed;border-color:#fed7aa;color:#9a3412;margin-top:8px">⏳ Sua poltrona fica reservada por ${j.minutos} min.</div>`:''}
+    </div>`;
+  }
+}
+function fmtResumoData(iso){ if(!iso) return ''; const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(iso); return m?(m[3]+'/'+m[2]+'/'+m[1]):iso; }
+function mostrarRetomada(j){
+  step=3; ['s1','s2','s3'].forEach((id,i)=>el(id).classList.toggle('on',i<3));
+  const r=j.resumo||{};
+  el('view').innerHTML=`
+    <div class="note" style="background:#eff6ff;border-color:#bfdbfe;color:#1e40af">Seu cadastro já foi feito 👍 É só pagar aqui embaixo.</div>
+    <div class="lbl">Resumo</div>
+    <div class="resumo">
+      <div class="r"><span>Trecho</span><span>${r.origem||''} → ${r.destino||''}</span></div>
+      <div class="r"><span>Transporte</span><span>${r.lancha||''}</span></div>
+      <div class="r"><span>Data</span><span>${fmtResumoData(r.data)}</span></div>
+      <div class="r"><span>Passageiros</span><span>${r.pax||1}${(r.poltronas&&r.poltronas.length)?(' · '+r.poltronas.join(', ')):''}</span></div>
+      <div class="tot"><span>Total</span><span>${brl(j.total)}</span></div>
+    </div>
+    <div id="resultado"></div>`;
+  renderPagamento(j, el('resultado'));
+  window.scrollTo(0,0);
+}
+function startCountdown(iso){
+  const alvo=new Date(iso).getTime(); if(!alvo) return;
+  let c=document.getElementById('cd'); if(!c){ c=document.createElement('div'); c.id='cd'; c.style.cssText='position:fixed;left:0;right:0;bottom:0;text-align:center;font-size:11px;color:#8a94a6;padding:4px 8px calc(4px + env(safe-area-inset-bottom,0px));background:#f7f9fc;border-top:1px solid #eef2f7;z-index:20'; document.body.appendChild(c); document.body.style.paddingBottom='30px'; }
+  function tick(){ const sec=Math.floor((alvo-Date.now())/1000); if(sec<=0){ c.textContent='⏳ Este link expirou'; clearInterval(window._cd); return; } const h=Math.floor(sec/3600),m=Math.floor((sec%3600)/60),ss=sec%60; c.textContent='⏳ este link expira em '+(h>0?h+'h ':'')+String(m).padStart(2,'0')+':'+String(ss).padStart(2,'0'); }
+  tick(); clearInterval(window._cd); window._cd=setInterval(tick,1000);
+}
+
+if(RETOMAR){ mostrarRetomada(RETOMAR); } else { render(); }
+if(LINK_EXPIRA){ startCountdown(LINK_EXPIRA); }
 </script>
 </body>
 </html>
