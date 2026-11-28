@@ -42,7 +42,7 @@ class AtendimentoController extends Controller
         ]);
     }
 
-    public function show(Conversa $conversa)
+    public function show(Request $request, Conversa $conversa)
     {
         abort_unless($conversa->empresa_id === Tenant::id(), 404);
         // a conversa pertence a uma tela: só entra quem atende nela, e a lista ao lado passa a ser a dessa tela
@@ -55,7 +55,16 @@ class AtendimentoController extends Controller
         $lista = $this->naTela(Conversa::where('status', '!=', 'fechada'))
             ->orderByRaw('COALESCE(ultima_msg_em, created_at) desc')->limit(100)->get();
 
-        return view('atendimento.index', [
+        // dados da venda embutida na aba Vender (mesmo formulário do operador, sem iframe)
+        $vendaInline = [];
+        try {
+            $preAuto = \App\Models\AutoLink::where('conversa_id', $conversa->id)->whereIn('status', ['aguardando', 'cadastro'])->orderByDesc('id')->first();
+            if ($preAuto) $request->merge(['pre' => $preAuto->id]);
+            $vendaInline = app(\App\Http\Controllers\PassagemController::class)->dadosFormVenda($request);
+        } catch (\Throwable $e) { $vendaInline = []; }
+
+        return view('atendimento.index', array_merge($vendaInline, [
+            'vendaInlineOk' => ! empty($vendaInline),
             'conversas' => $lista,
             'filtro' => 'ativas',
             'aguardando' => $this->naTela(Conversa::where('status', 'aguardando'))->count(),
@@ -80,7 +89,7 @@ class AtendimentoController extends Controller
                 else { $q->where('conversa_id', $conversa->id); }
                 return $q->orderByDesc('id')->limit(40)->get();
             })(),
-        ]);
+        ]));
     }
 
     public function responder(Request $request, Conversa $conversa, Atendimento $at)

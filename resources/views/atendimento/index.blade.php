@@ -24,6 +24,7 @@
   .atd-drop.drag{border-color:var(--cor1);background:color-mix(in srgb,var(--cor1) 8%,white)}
   [x-cloak]{display:none!important}
 </style>
+@include('passagens._form_venda_estilos')
 
 <div class="atd h-[var(--atd-h)] flex gap-3">
 
@@ -269,10 +270,12 @@
           <div class="text-sm font-bold">🎫 Vender para {{ $sel->nomeExibicao() }}</div>
           <a :href="vendaUrl()" target="_blank" class="text-xs text-slate-500 underline">tela cheia ↗</a>
         </div>
-        <div class="flex-1 min-h-0 relative">
-          <template x-if="vendaSrc">
-            <iframe :src="vendaSrc" class="absolute inset-0 w-full h-full border-0 bg-white"></iframe>
-          </template>
+        <div class="flex-1 min-h-0 overflow-y-auto atd-scroll p-2 bg-slate-50">
+          @if($vendaInlineOk ?? false)
+            @include('passagens._form_venda')
+          @else
+            <div class="p-6 text-center text-sm text-slate-400">Não consegui carregar a venda aqui. Use <b>tela cheia ↗</b>.</div>
+          @endif
         </div>
       </div>
 
@@ -489,6 +492,9 @@ function atd(id, ultimoId, vendaIni){
   }
 }
 </script>
+@if($vendaInlineOk ?? false)
+@include('passagens._form_venda_scripts')
+@endif
 @endif
 <script>
 (function(){
