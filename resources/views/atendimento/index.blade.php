@@ -215,9 +215,12 @@
         </div>
         <div class="flex-1 min-h-0 relative">
           <template x-if="vendaSrc">
-            <iframe :src="vendaSrc" class="absolute inset-0 w-full h-full border-0"></iframe>
+            <iframe :src="vendaSrc" @load="vendaLoaded=true" class="absolute inset-0 w-full h-full border-0"></iframe>
           </template>
-          <div x-show="!vendaSrc" class="absolute inset-0 flex items-center justify-center text-slate-400 text-sm">Carregando venda…</div>
+          <div x-show="!vendaLoaded" class="absolute inset-0 flex flex-col items-center justify-center gap-2 text-slate-400 text-sm bg-white">
+            <svg class="animate-spin w-6 h-6 text-slate-300" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3" opacity=".25"/><path d="M12 2a10 10 0 0 1 10 10" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
+            Carregando venda…
+          </div>
         </div>
       </div>
 
@@ -338,6 +341,7 @@ function atd(id, ultimoId, vendaIni){
     catSel: '',
     busca: '',
     vendaSrc: '',
+    vendaLoaded: false,
 
     init(){ this.rolar(); this.timer = setInterval(()=>this.puxar(), 4000); },
 

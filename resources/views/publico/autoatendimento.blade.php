@@ -310,11 +310,22 @@ function renderPagamento(j,res){
   const aviso = (j.modo==='dinamico')
     ? `<div class="note wa" style="margin-top:12px">✅ Assim que o pagamento cair, sua passagem chega automaticamente no seu WhatsApp${npax>1?' (um PDF por passageiro)':''}.</div>`
     : `<div class="note wa" style="margin-top:12px">📲 <b>Faça o pagamento</b> pelo PIX e volte ao <b>WhatsApp do atendimento</b> para enviar o <b>comprovante</b>. Um atendente confirma sua passagem.</div>${j.minutos?`<div class="note" style="background:#fff7ed;border-color:#fed7aa;color:#9a3412;margin-top:8px">⏳ Sua poltrona fica reservada por ${j.minutos} min.</div>`:''}`;
+  window.PAG_TOTAL = j.total||0;
   res.innerHTML=`<div class="center" style="margin-top:14px">
     <div class="muted" style="font-weight:700;font-size:15px;color:#111;margin-bottom:6px">${j.total>0?('PIX • '+brl(j.total)):'Pague com PIX'}</div>
     ${pagar}
+    <button class="btn ghost" style="margin-top:10px" onclick="compartilharLink()">📤 Compartilhar para outra pessoa pagar</button>
     ${aviso}
   </div>`;
+}
+function compartilharLink(){
+  var url=location.href.split('#')[0];
+  var t=window.PAG_TOTAL||0;
+  var txt='Link para pagar a passagem'+(t>0?(' ('+brl(t)+')'):'')+':';
+  if(navigator.share){ navigator.share({title:'Pagamento da passagem',text:txt,url:url}).catch(function(){}); return; }
+  var full=txt+' '+url;
+  if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(full).then(function(){toast('✅ Link copiado! Mande para quem vai pagar.');}).catch(function(){toast('Copie o link da barra do navegador.');}); }
+  else toast('Copie o link da barra do navegador.');
 }
 function fmtResumoData(iso){ if(!iso) return ''; const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(iso); return m?(m[3]+'/'+m[2]+'/'+m[1]):iso; }
 function mostrarRetomada(j){
