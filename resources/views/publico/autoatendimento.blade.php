@@ -123,6 +123,9 @@ function cpfValido(v){const c=soDig(v);if(c.length!==11||/^(\d)\1{10}$/.test(c))
   let s=0;for(let i=0;i<9;i++)s+=+c[i]*(10-i);let r=(s*10)%11;if(r===10)r=0;if(r!==+c[9])return false;
   s=0;for(let i=0;i<10;i++)s+=+c[i]*(11-i);r=(s*10)%11;if(r===10)r=0;return r===+c[10];}
 function docOk(v){const d=soDig(v);if(d.length===11)return cpfValido(v);return d.length>=5;}
+function fmtData(v){const d=soDig(v).slice(0,8);if(d.length>4)return d.slice(0,2)+'/'+d.slice(2,4)+'/'+d.slice(4);if(d.length>2)return d.slice(0,2)+'/'+d.slice(2);return d;}
+function dataBrOk(v){const m=/^(\d{2})\/(\d{2})\/(\d{4})$/.exec((v||'').trim());if(!m)return false;const dd=+m[1],mm=+m[2],yy=+m[3];if(mm<1||mm>12||dd<1||dd>31||yy<1900||yy>2100)return false;const dt=new Date(yy,mm-1,dd);return dt.getFullYear()===yy&&dt.getMonth()===mm-1&&dt.getDate()===dd;}
+function brToIso(v){const m=/^(\d{2})\/(\d{2})\/(\d{4})$/.exec((v||'').trim());return m?(m[3]+'-'+m[2]+'-'+m[1]):'';}
 function markDoc(i,inp){const m=document.getElementById('dm'+i);if(!m)return;const v=pax[i].cpf;const d=soDig(v);
   if(!v){m.innerHTML='';return;}
   if(d.length===11){m.innerHTML=cpfValido(v)?'<span style="color:#166534">✓ CPF válido</span>':'<span style="color:#dc2626">✗ CPF inválido</span>';}
@@ -218,7 +221,7 @@ function render2(){
       <div class="docmsg" id="dm${i}"></div>
       <div class="gap"></div>
       <label class="minilbl">Data de nascimento</label>
-      <input class="fld" type="date" value="${p.nasc}" oninput="pax[${i}].nasc=this.value">
+      <input class="fld" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" value="${p.nasc}" oninput="pax[${i}].nasc=this.value=fmtData(this.value)">
       ${(pol&&CLIENTE_POL)?`<div class="gap"></div><button class="seatbtn ${p.seat?'has':''}" onclick="openSeat(${i})">${p.seat?('Poltrona '+p.seat+' ✓'):'Escolher poltrona'}</button>`:''}
     </div>`).join('')}
     <button class="add" onclick="addPax()">+ Adicionar passageiro</button>
@@ -232,7 +235,7 @@ function go3(){
   for(const p of pax){
     if(!p.nome.trim()) return showErr('erro2','Preencha o nome de todos os passageiros.');
     if(!docOk(p.cpf)) return showErr('erro2','Documento inválido. Confira o CPF/documento.');
-    if(!p.nasc) return showErr('erro2','Informe a data de nascimento de cada passageiro.');
+    if(!dataBrOk(p.nasc)) return showErr('erro2','Data de nascimento inválida. Use dd/mm/aaaa.');
   }
   if(sel.transporte.poltrona && CLIENTE_POL){ for(const p of pax){ if(!p.seat){return showErr('erro2','Escolha a poltrona de cada passageiro.');} } }
   setStep(3);
@@ -281,7 +284,7 @@ async function finalizar(){
   const b=el('bfin'); b.disabled=true; b.textContent='Gerando…';
   try{
     const body={origem:sel.origem,destino:sel.destino,data:sel.data,lancha:sel.transporte.nome,
-      passageiros:pax.map(p=>({nome:p.nome,cpf:p.cpf,nascimento:p.nasc,poltrona:p.seat}))};
+      passageiros:pax.map(p=>({nome:p.nome,cpf:p.cpf,nascimento:brToIso(p.nasc),poltrona:p.seat}))};
     const r=await fetch(URL_FIN,{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-TOKEN':CSRF},body:JSON.stringify(body)});
     const j=await r.json();
     if(!j.ok){ b.disabled=false; b.textContent='Finalizar e gerar PIX'; return showErr('erro3',j.erro||'Não consegui finalizar.'); }
