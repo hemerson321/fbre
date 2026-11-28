@@ -85,7 +85,7 @@ class AtendimentoController extends Controller
                 $fone = preg_replace('/\D/', '', (string) $conversa->cliente_telefone);
                 $f8 = $fone !== '' ? substr($fone, -8) : '';
                 if ($f8 === '') return collect();
-                return \App\Models\Passagem::where('comprador_telefone', 'like', "%$f8%")->orderByDesc('id')->limit(40)->get();
+                return \App\Models\Passagem::with('passageiros')->where('comprador_telefone', 'like', "%$f8%")->orderByDesc('id')->limit(40)->get();
             })(),
             'histLinks' => (function () use ($conversa) {
                 $fone = preg_replace('/\D/', '', (string) $conversa->cliente_telefone);
@@ -96,6 +96,29 @@ class AtendimentoController extends Controller
                 return $q->orderByDesc('id')->limit(40)->get();
             })(),
         ]));
+    }
+
+    /** Pesquisa vendas (passagens) da empresa pro painel do atendimento. */
+    public function vendasBusca(Request $request)
+    {
+        $t = trim((string) $request->query('q', ''));
+        if (mb_strlen($t) < 2) return response()->json(['itens' => []]);
+        $ps = \App\Models\Passagem::with('passageiros')->filtrar(['busca' => $t, 'cancelada' => 'todas'])
+            ->orderByDesc('id')->limit(30)->get();
+        return response()->json(['itens' => $ps->map(fn ($v) => [
+            'id' => $v->id,
+            'numero' => $v->numeroFormatado(),
+            'trecho' => $v->origem.' → '.$v->destino,
+            'data' => $v->data_viagem ? $v->data_viagem->format('d/m/Y') : '',
+            'total' => number_format((float) $v->total, 2, ',', '.'),
+            'status' => $v->statusTexto(),
+            'cancelada' => (bool) $v->cancelada,
+            'pago' => ($v->status_pagamento ?? '') === 'pago',
+            'comprador' => (string) ($v->comprador_nome ?? ''),
+            'passageiros' => $v->passageiros->map(fn ($p) => trim(($p->nome ?? '').($p->poltrona ? ' ('.$p->poltrona.')' : '')))->filter()->values(),
+            'editar' => route('passagens.editar', $v),
+            'comprovante' => route('passagens.comprovante', $v),
+        ])->values()]);
     }
 
     /** Pré-cadastro do link mais recente da conversa (pra preencher a aba Vender na hora que abre). */
@@ -319,13 +342,23 @@ class AtendimentoController extends Controller
     public function lista(Request $request)
     {
         $filtro = $request->query('status', 'ativas');
+        $busca = trim((string) $request->query('q', ''));
         $q = $this->naTela(Conversa::query()->with('atendente'));
-        $q = match ($filtro) {
-            'aguardando' => $q->where('status', 'aguardando'),
-            'humano'     => $q->where('status', 'humano'),
-            'fechadas'   => $q->where('status', 'fechada'),
-            default      => $q->where('status', '!=', 'fechada'),
-        };
+        if (mb_strlen($busca) >= 2) {
+            // pesquisando: procura em TODAS (inclusive fechadas) pelo nome, número ou última mensagem
+            $dig = preg_replace('/\D/', '', $busca);
+            $q->where(function ($w) use ($busca, $dig) {
+                $w->where('cliente_nome', 'like', "%$busca%")->orWhere('ultima_msg_texto', 'like', "%$busca%");
+                if (strlen($dig) >= 3) $w->orWhere('cliente_telefone', 'like', "%$dig%");
+            });
+        } else {
+            $q = match ($filtro) {
+                'aguardando' => $q->where('status', 'aguardando'),
+                'humano'     => $q->where('status', 'humano'),
+                'fechadas'   => $q->where('status', 'fechada'),
+                default      => $q->where('status', '!=', 'fechada'),
+            };
+        }
         $conversas = $q->orderByRaw('COALESCE(ultima_msg_em, created_at) desc')->limit(100)->get();
         $selId = $request->integer('sel') ?: null;
         $sel = $selId ? $conversas->firstWhere('id', $selId) : null;

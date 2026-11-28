@@ -73,6 +73,7 @@
       <div class="text-xs font-bold text-rose-700 mb-1">🔔 <span data-n>{{ $precisaHumano ?? 0 }}</span> cliente(s) esperando atendente</div>
       <div data-lista class="space-y-0.5"></div>
     </div>
+    <input id="buscaConv" type="search" autocomplete="off" class="input !min-h-[38px] py-1.5 text-sm mb-2" placeholder="🔎 Pesquisar conversa (nome ou número)">
     <div id="listaConversas" class="card flex-1 overflow-y-auto atd-scroll divide-y">
       @include('atendimento._lista', ['conversas' => $conversas, 'sel' => $sel])
     </div>
@@ -166,8 +167,7 @@
       {{-- abas --}}
       <div class="flex items-center gap-1 p-1.5 border-b bg-slate-50">
         <button type="button" class="atd-tab flex-1 rounded-lg px-2 py-2 text-sm font-bold text-slate-600" :data-on="tab==='rapidas'?1:0" :style="tab==='rapidas' ? 'background:var(--cor1)' : ''" @click="tab='rapidas'">⚡ Rápidas</button>
-        <button type="button" x-show="podeVender || (venda && (venda.origem || venda.destino))" class="atd-tab flex-1 rounded-lg px-2 py-2 text-sm font-bold text-slate-600" :data-on="tab==='vender'?1:0" :style="tab==='vender' ? 'background:var(--cor2)' : ''" @click="tab='vender'; focarPassageiro()">🎫 Vender</button>
-        <button type="button" class="atd-tab flex-1 rounded-lg px-2 py-2 text-sm font-bold text-slate-600" :data-on="tab==='cliente'?1:0" :style="tab==='cliente' ? 'background:#334155' : ''" @click="tab='cliente'">📋 Vendas</button>
+        <button type="button" class="atd-tab flex-1 rounded-lg px-2 py-2 text-sm font-bold text-slate-600" :data-on="(tab==='cliente'||tab==='vender')?1:0" :style="(tab==='cliente'||tab==='vender') ? 'background:#334155' : ''" @click="tab='cliente'">📋 Vendas</button>
         <button type="button" @click="painel=false" class="lg:hidden btn btn-ghost btn-sm">✕</button>
       </div>
 
@@ -223,7 +223,7 @@
       {{-- ===== ABA VENDER ===== --}}
       <div x-show="tab==='vender'" x-cloak class="flex-1 min-h-0 flex flex-col">
         <div class="flex items-center justify-between px-3 py-2 border-b bg-slate-50">
-          <div class="text-sm font-bold">🎫 Vender para {{ $sel->nomeExibicao() }}</div>
+          <div class="text-sm font-bold flex items-center gap-2"><button type="button" @click="tab='cliente'" class="text-slate-500 hover:text-slate-800 font-bold" title="Voltar pra lista de vendas">←</button> 🎫 Vender para {{ $sel->nomeExibicao() }}</div>
           <a :href="vendaUrl()" target="_blank" class="text-xs text-slate-500 underline">tela cheia ↗</a>
         </div>
         <div class="flex-1 min-h-0 overflow-y-auto atd-scroll p-2 bg-slate-50">
@@ -237,6 +237,27 @@
 
       {{-- ===== ABA CLIENTE ===== --}}
       <div x-show="tab==='cliente'" x-cloak class="flex-1 min-h-0 overflow-y-auto atd-scroll p-3 space-y-3">
+        <input type="search" x-model="buscaVenda" @input.debounce.350ms="buscarVendas()" autocomplete="off" class="input !min-h-[38px] py-1.5 text-sm" placeholder="🔎 Pesquisar venda (nome, passageiro, nº ou telefone)">
+        {{-- resultado da pesquisa (todas as vendas) --}}
+        <div x-show="buscaVenda.trim().length >= 2" x-cloak>
+          <div class="label mb-1">Resultado da pesquisa <span x-show="buscandoVenda" class="text-slate-400 font-normal">· buscando…</span></div>
+          <template x-for="v in vendasAchadas" :key="v.id">
+            <a :href="v.editar" target="_blank" class="block rounded-xl border px-3 py-2 mb-1.5 hover:shadow" :class="v.cancelada ? 'bg-slate-100 border-slate-200' : (v.pago ? 'bg-emerald-50 border-emerald-200' : 'bg-amber-50 border-amber-200')" title="Abrir a venda pra conferir/atualizar (trocar lancha, data…)">
+              <div class="flex items-center justify-between gap-2"><span class="font-bold text-[13px]" x-text="'nº '+v.numero"></span><span class="text-[11px] text-slate-500" x-text="v.status"></span></div>
+              <div class="text-[12px] text-slate-600 mt-0.5" x-text="v.trecho+(v.data?(' · '+v.data):'')+' · R$ '+v.total"></div>
+              <div class="text-[12px] text-slate-700 mt-0.5" x-show="v.passageiros.length" x-text="'👤 '+v.passageiros.join(', ')"></div>
+            </a>
+          </template>
+          <div x-show="!buscandoVenda && !vendasAchadas.length" class="text-[12px] text-slate-400 px-1">Nenhuma venda encontrada.</div>
+        </div>
+        <div x-show="buscaVenda.trim().length < 2" class="space-y-3">
+        {{-- venda do link esperando o operador finalizar --}}
+        @if(($histLinks ?? collect())->contains(fn ($a) => in_array($a->status, ['aguardando','cadastro']) && ! empty($a->dados['passageiros'] ?? [])))
+        <button type="button" @click="tab='vender'; focarPassageiro()" class="w-full rounded-xl border-2 border-emerald-400 bg-emerald-50 px-3 py-2.5 text-left">
+          <div class="font-bold text-[13px] text-emerald-800">🧾 Venda do link pra finalizar</div>
+          <div class="text-[12px] text-emerald-700">O cliente já preencheu o cadastro. Toque pra abrir a venda preenchida →</div>
+        </button>
+        @endif
         {{-- histórico do cliente: vendas + links (mais recente primeiro) --}}
         <div>
           <div class="flex items-center justify-between mb-1">
@@ -246,11 +267,15 @@
           @forelse(($histVendas ?? collect()) as $v)
           @php $vcls = $v->cancelada ? 'bg-slate-100 border-slate-200' : (($v->status_pagamento ?? '')==='pago' ? 'bg-emerald-50 border-emerald-200' : 'bg-amber-50 border-amber-200'); @endphp
           <div class="rounded-xl border px-3 py-2 mb-1.5 {{ $vcls }}">
+            <a href="{{ route('passagens.editar',$v) }}" target="_blank" class="block" title="Abrir a venda pra conferir/atualizar (trocar lancha, data…)">
             <div class="flex items-center justify-between gap-2">
               <span class="font-bold text-[13px]">nº {{ $v->numeroFormatado() }}</span>
               <span class="text-[11px] text-slate-500">{{ $v->statusTexto() }}</span>
             </div>
             <div class="text-[12px] text-slate-600 mt-0.5">{{ $v->origem }} → {{ $v->destino }}@if($v->data_viagem) · {{ $v->data_viagem->format('d/m/Y') }}@endif · R$ {{ number_format((float)$v->total,2,',','.') }}</div>
+            @php $nomesPax = $v->passageiros->map(fn ($p) => trim(($p->nome ?? '').($p->poltrona ? ' ('.$p->poltrona.')' : '')))->filter()->implode(', '); @endphp
+            @if($nomesPax !== '')<div class="text-[12px] text-slate-700 mt-0.5">👤 {{ $nomesPax }}</div>@endif
+            </a>
             <div class="flex gap-2 mt-1.5">
               @unless($v->cancelada)<a href="{{ route('passagens.editar',$v) }}" target="_blank" class="btn btn-primary btn-sm">✏️ Atualizar dados</a>@endunless
               <a href="{{ route('passagens.comprovante',$v) }}" target="_blank" class="btn btn-ghost btn-sm">Ver comprovante</a>
@@ -278,7 +303,7 @@
             </div>
             @if($ad)<div class="text-[12px] text-slate-600 mt-0.5">{{ $adet }}</div>@endif
             <div class="flex flex-wrap gap-1.5 mt-1.5">
-              @if(in_array($al->status, ['aguardando','cadastro']))<a href="{{ route('passagens.create', ['pre' => $al->id]) }}" class="btn btn-primary btn-sm">Finalizar →</a>@endif
+              @if(in_array($al->status, ['aguardando','cadastro']))<button type="button" @click="tab='vender'; focarPassageiro()" class="btn btn-primary btn-sm">Finalizar →</button>@endif
               <a href="{{ route('auto.form', ['token' => $al->token]) }}" target="_blank" class="btn btn-ghost btn-sm">Ver link</a>
               <button type="button" @click="delLink('{{ route('atendimento.link.destroy',[$sel,$al]) }}')" class="btn btn-ghost btn-sm !text-rose-500" title="Apagar este link">🗑️</button>
             </div>
@@ -287,6 +312,7 @@
           <div class="text-[12px] text-slate-400 px-1">Nenhum link gerado para este número.</div>
           @endforelse
         </div>
+        </div>{{-- /lista sem pesquisa --}}
         {{-- contexto da venda --}}
         @if(!empty($sel->contexto['pref_poltrona']) || !empty($sel->contexto['poltronas_agente']))
         <div class="rounded-xl bg-sky-50 border border-sky-200 p-2.5 text-xs text-sky-800">
@@ -371,6 +397,9 @@ function atd(id, ultimoId, vendaIni){
     catSel: '',
     busca: '',
     vendaSrc: '',
+    buscaVenda: '',
+    vendasAchadas: [],
+    buscandoVenda: false,
     podeVender: @js((bool) ($podeVender ?? true)),
     histOpen: false,
 
@@ -433,6 +462,12 @@ function atd(id, ultimoId, vendaIni){
       var v=this.venda||{}; var q=new URLSearchParams(); if(v.origem)q.set('origem',v.origem); if(v.destino)q.set('destino',v.destino); if(v.data)q.set('data',v.data); if(v.poltronas&&v.poltronas.length)q.set('poltrona',v.poltronas[0]); if(v.cliente)q.set('nome',v.cliente); q.set('tel','{{ $sel->cliente_telefone }}'); q.set('embed','1'); return '{{ route('passagens.create') }}?'+q.toString();
     },
     abrirVenda(){ if(!this.vendaSrc) this.vendaSrc=this.vendaUrl(); },
+    async buscarVendas(){
+      const t=(this.buscaVenda||'').trim(); if(t.length<2){ this.vendasAchadas=[]; return; }
+      this.buscandoVenda=true;
+      try{ const r=await fetch('{{ route('atendimento.vendas-busca') }}?q='+encodeURIComponent(t),{headers:{'Accept':'application/json','X-Requested-With':'fetch'},credentials:'same-origin'}); const j=await r.json(); if((this.buscaVenda||'').trim()===t) this.vendasAchadas=(j&&j.itens)||[]; }catch(e){}
+      this.buscandoVenda=false;
+    },
     async atualizarPrefill(){
       try{
         const r = await fetch('{{ route('atendimento.prefill',$sel) }}',{headers:{'Accept':'application/json','X-Requested-With':'fetch'},credentials:'same-origin'});
@@ -507,7 +542,8 @@ window.atdApagarTodasConversas = function(){
   var curSel = {{ $sel->id ?? 'null' }};
   async function refreshLista(){
     try{
-      var r = await fetch(listaUrl+'?status='+encodeURIComponent(curFiltro)+'&sel='+(curSel||''), {headers:{'X-Requested-With':'fetch'}});
+      var bq = (document.getElementById('buscaConv')||{}).value||'';
+      var r = await fetch(listaUrl+'?status='+encodeURIComponent(curFiltro)+'&sel='+(curSel||'')+'&q='+encodeURIComponent(bq.trim()), {headers:{'X-Requested-With':'fetch'}});
       if(!r.ok) return; var d = await r.json();
       var box = document.getElementById('listaConversas'); if(box && typeof d.html==='string') box.innerHTML = d.html;
       if(d.hash) lastHash = d.hash;
@@ -533,6 +569,7 @@ window.atdApagarTodasConversas = function(){
     }catch(e){}
   }
   try{ if(window.Notification && Notification.permission==='default'){ Notification.requestPermission(); } }catch(e){}
+  (function(){ var bi=document.getElementById('buscaConv'), tm=null; if(!bi) return; bi.addEventListener('input', function(){ clearTimeout(tm); tm=setTimeout(refreshLista, 300); }); })();
   poll(); setInterval(poll, 5000);
 })();
 </script>

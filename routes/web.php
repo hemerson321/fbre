@@ -160,6 +160,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/passagens/atendimento/{conversa}/fechar', [AtendimentoController::class, 'fechar'])->name('atendimento.fechar')->middleware('perm:passagem.atendimento');
     Route::post('/passagens/atendimento/{conversa}/enviar-bilhete/{passagem}', [AtendimentoController::class, 'enviarBilhete'])->name('atendimento.enviar-bilhete')->middleware('perm:passagem.atendimento');
     Route::get('/passagens/atendimento/{conversa}/prefill', [AtendimentoController::class, 'prefill'])->name('atendimento.prefill')->middleware('perm:passagem.atendimento');
+    Route::get('/passagens/atendimento-vendas-busca', [AtendimentoController::class, 'vendasBusca'])->name('atendimento.vendas-busca')->middleware('perm:passagem.atendimento');
     Route::post('/passagens/atendimento-apagar-todas', [AtendimentoController::class, 'destroyConversasTodas'])->name('atendimento.conversas.destroy-todas')->middleware('perm:passagem.atendimento');
     Route::post('/passagens/atendimento/{conversa}/apagar', [AtendimentoController::class, 'destroyConversa'])->name('atendimento.conversa.destroy')->middleware('perm:passagem.atendimento');
     Route::post('/passagens/atendimento/{conversa}/vendas-apagar-todas', [AtendimentoController::class, 'destroyVendasTodas'])->name('atendimento.vendas.destroy-todas')->middleware('perm:passagem.atendimento');
