@@ -18,6 +18,15 @@
       <button type="button" class="btn btn-ghost btn-sm" @click="add()">＋ parada</button>
     </div>
   </div>
+  <div class="flex flex-wrap items-end gap-2 mb-2 p-2.5 rounded-xl bg-sky-50 border border-sky-200">
+    <div class="w-full text-[11px] font-bold text-sky-700">🚤 Deslocar toda a rota — muda a saída e ajusta TODAS as escalas juntas</div>
+    <div><label class="text-[11px] text-slate-500 block">Dia de saída</label>
+      <select x-model="movDia" class="input !min-h-[38px]"><option value="">—</option>@foreach($dias as $k=>$d)<option value="{{ $k }}">{{ $d }}</option>@endforeach</select></div>
+    <div><label class="text-[11px] text-slate-500 block">Horário de saída</label>
+      <input type="time" x-model="movHora" class="input !min-h-[38px]"></div>
+    <button type="button" class="btn btn-primary btn-sm" @click="deslocarSaida(movDia, movHora)">↪ Aplicar a todas as escalas</button>
+    <p class="w-full text-[11px] text-slate-500">Muda o dia/horário de saída e desloca as demais paradas na mesma proporção. Depois dá pra ajustar cada parada na mão.</p>
+  </div>
   <div class="space-y-2" x-ref="paradasList">
     <template x-for="(p,i) in paradas" :key="p._id">
       <div class="grid grid-cols-12 gap-2 items-center" :data-pid="p._id">
@@ -142,7 +151,9 @@
 function rotaForm(paradas, precos, tipos, flags){
   let _uid = 0; const nid = () => ++_uid;
   const p = (paradas && paradas.length) ? paradas : [{localidade:'',dia_semana:'',hora:''},{localidade:'',dia_semana:'',hora:''}];
+  const first = p[0] || {};
   return {
+    movDia: (first.dia_semana??'')+'', movHora: first.hora||'',
     paradas: p.map(x=>({_id:nid(), localidade:x.localidade||'', dia_semana:(x.dia_semana??'')+'', hora:x.hora||''})),
     precos: Object.assign({}, precos||{}),
     tipos: (tipos||[]).map(t=>({...t})),
@@ -159,6 +170,24 @@ function rotaForm(paradas, precos, tipos, flags){
       const v=c?Number(c.tarifa)||0:0; return v>0 ? (n.nome+' '+this.moeda(v)) : ''; },
     add(){ this.paradas.push({_id:nid(), localidade:'',dia_semana:'',hora:''}); },
     inverter(){ const c=this.paradas.map(p=>p.localidade); c.reverse(); this.paradas.forEach((p,i)=>{ p.localidade=c[i]; }); },
+    _min(h){ const a=(h||'').split(':'); return (+a[0]||0)*60+(+a[1]||0); },
+    _hhmm(m){ m=((m%1440)+1440)%1440; return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0'); },
+    deslocarSaida(novoDia, novaHora){
+      const d0=this.paradas[0]; if(!d0) return;
+      if(novoDia!=='' && novoDia!=null){
+        if(d0.dia_semana!==''){ const delta=((+novoDia)-(+d0.dia_semana)+7)%7;
+          if(delta) this.paradas.forEach(pp=>{ if(pp.dia_semana!=='') pp.dia_semana=(((((+pp.dia_semana)+delta)%7)+7)%7)+''; });
+          else d0.dia_semana=(+novoDia)+'';
+        } else { d0.dia_semana=(+novoDia)+''; }
+      }
+      if(novaHora){
+        if(d0.hora){ const dm=this._min(novaHora)-this._min(d0.hora);
+          if(dm) this.paradas.forEach(pp=>{ if(pp.hora) pp.hora=this._hhmm(this._min(pp.hora)+dm); });
+          else d0.hora=novaHora;
+        } else { d0.hora=novaHora; }
+      }
+      this.movDia=(this.paradas[0].dia_semana||'')+''; this.movHora=this.paradas[0].hora||'';
+    },
     moeda(v){ return (Number(v)||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}); },
     get normal(){ return this.tipos.find(t=>t.eh_normal) || this.tipos[0] || null; },
     get valorTipos(){ return this.tipos.filter(t=>t.modo==='valor'||t.eh_normal); },
