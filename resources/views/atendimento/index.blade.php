@@ -217,9 +217,10 @@
           <template x-if="vendaSrc">
             <iframe :src="vendaSrc" @load="vendaLoaded=true" class="absolute inset-0 w-full h-full border-0"></iframe>
           </template>
-          <div x-show="!vendaLoaded" class="absolute inset-0 flex flex-col items-center justify-center gap-2 text-slate-400 text-sm bg-white">
+          <div x-show="!vendaLoaded" class="absolute inset-0 flex flex-col items-center justify-center gap-3 text-slate-400 text-sm bg-white px-5 text-center">
             <svg class="animate-spin w-6 h-6 text-slate-300" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3" opacity=".25"/><path d="M12 2a10 10 0 0 1 10 10" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
-            Carregando venda…
+            <div>Carregando vendaâ¦</div>
+            <a :href="vendaUrl()" target="_blank" class="rounded-lg px-3 py-2 font-semibold text-slate-600" style="border:1px solid #e2e8f0;background:#f8fafc">Demorando? Abrir em tela cheia â</a>
           </div>
         </div>
       </div>
