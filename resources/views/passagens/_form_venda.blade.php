@@ -83,6 +83,13 @@
                 <span style="color:var(--cor1)">■</span> desta lancha
                 <template x-if="calDias.some(c=>c.valido && !c.temAtual)"><span> · <span style="color:#f59e0b">▨</span> outra lancha (clique pra trocar)</span></template>
               </div>
+              @unless(auth()->user()->ehRevendedor())
+              <div class="mt-2 border-t pt-2" x-show="!calEscolha">
+                <label class="text-[11px] font-bold text-slate-500">📅 Outra data desta lancha (operador)</label>
+                <input type="date" class="field !min-h-0 !py-1 text-sm w-full mt-1" :value="viagemData" @change="escolherDataManual($event.target.value)">
+                <p class="text-[10px] text-slate-400 mt-0.5">Use quando a lancha viajar numa data fora do padrão da semana.</p>
+              </div>
+              @endunless
             </div>
           </div>
         </div>

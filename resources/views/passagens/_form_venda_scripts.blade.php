@@ -349,7 +349,8 @@
         const md=this.mapaDias; const cur=this.embarcacaoSel?String(this.embarcacaoSel):''; const out=[];
         for(let i=0;i<42;i++){ const d=new Date(ini); d.setDate(ini.getDate()+i); const iso=this.isoLocal(d); const outroMes=d.getMonth()!==mes; const w=d.getDay();
           const dataOk=(this.podeRetroativo || iso>=this.hojeISO);
-          const viagens=(!outroMes && md[w]) ? md[w] : [];
+          let viagens=(!outroMes && md[w]) ? md[w] : [];
+          if(cur) viagens=viagens.filter(o=>o.embId===cur); // só as datas do transporte selecionado
           const temAtual=viagens.some(o=>o.embId===cur);
           const valido=viagens.length>0 && dataOk;
           out.push({iso,dia:d.getDate(),valido,viagens,temAtual,outroMes,sel:iso===this.viagemData}); }
@@ -359,6 +360,7 @@
       escolherDiaEmb(iso, embId){ const cur=this.embarcacaoSel?String(this.embarcacaoSel):''; this.calEscolha=null; if(String(embId)===cur){ this.escolherDia(iso); } else { this.escolherDiaOutra(iso, embId); } },
       escolherDia(iso){ this.viagemData=iso; this.viagemLabel=this.rotulo(iso); this.calAberto=false; },
       escolherDiaOutra(iso, embId){ if(!embId) return; this.embarcacaoSel=String(embId); this.$nextTick(()=>{ this.viagemData=iso; this.viagemLabel=this.rotulo(iso); this.calAberto=false; }); },
+      escolherDataManual(iso){ if(!iso) return; this.viagemData=iso; this.calEscolha=null; this.$nextTick(()=>{ try{ this.viagemLabel=this.rotulo(iso); }catch(e){ this.viagemLabel=iso; } this.calAberto=false; }); },
       get linhasTransporte(){
         const emb=this.embarcacaoSel?String(this.embarcacaoSel):'';
         if(!emb) return [];
