@@ -49,6 +49,7 @@
   .st.mine{background:var(--ac);color:#fff;border-color:var(--ac)}
   .st.other{background:#fef9c3;color:#854d0e;border-color:#fde68a;cursor:not-allowed}
   .qr{width:210px;height:210px;margin:14px auto;display:block;border:6px solid var(--nav);border-radius:12px}
+  .qrsm{width:140px;height:140px;margin:8px auto 0;display:block;border:4px solid var(--nav);border-radius:10px}
   .copia{word-break:break-all;background:#f1f5f9;border:1px solid var(--line);border-radius:10px;padding:10px;font-size:12px;margin-top:8px}
   .center{text-align:center}.muted{color:#667;font-size:12.5px}
   .err{background:#fee2e2;color:#991b1b;border-radius:10px;padding:10px;font-size:13px;margin-top:10px;display:none}
@@ -232,7 +233,7 @@ function render2(){
     </div>`).join('')}
     <button class="add" onclick="addPax()">+ Adicionar passageiro</button>
     <div class="err" id="erro2"></div>
-    <button class="btn" onclick="go3()">Revisar →</button>
+    <button class="btn" onclick="go3()">Continuar →</button>
     <button class="btn ghost" onclick="setStep(1)">← Voltar</button>`;
 }
 function addPax(){pax.push({nome:'',cpf:'',nasc:'',seat:''});render2();}
@@ -300,23 +301,20 @@ async function finalizar(){
 }
 function renderPagamento(j,res){
   const npax = j.resumo ? (j.resumo.pax||1) : pax.length;
-  if(j.modo==='dinamico'){
-    res.innerHTML=`<div class="center" style="margin-top:14px">
-      ${j.qr_base64?`<img class="qr" src="data:image/png;base64,${j.qr_base64}">`:''}
-      <div class="muted">PIX • ${brl(j.total)}</div>
-      <div class="copia" id="cc">${j.copia_cola||''}</div>
-      <button class="btn" onclick="copiarPix()">📋 Copiar código PIX</button>
-      <div class="note wa" style="margin-top:12px">✅ Assim que o pagamento cair, sua passagem chega automaticamente no seu WhatsApp${npax>1?' (um PDF por passageiro)':''}.</div>
-    </div>`;
-  } else {
-    res.innerHTML=`<div class="center" style="margin-top:14px">
-      ${j.qr?`<img class="qr" src="${j.qr}">`:''}
-      <div class="muted">${j.total>0?('PIX • '+brl(j.total)):'Pague com PIX'}</div>
-      ${j.copia_cola?`<div class="copia" id="cc">${j.copia_cola}</div><button class="btn" onclick="copiarPix()">📋 Copiar código PIX</button>`:(j.pix?`<div class="copia">Chave PIX: ${j.pix}</div>`:'')}
-      <div class="note wa" style="margin-top:12px">📲 <b>Faça o pagamento</b> pelo PIX e volte ao <b>WhatsApp do atendimento</b> para enviar o <b>comprovante</b>. Um atendente confirma sua passagem.</div>
-      ${j.minutos?`<div class="note" style="background:#fff7ed;border-color:#fed7aa;color:#9a3412;margin-top:8px">⏳ Sua poltrona fica reservada por ${j.minutos} min.</div>`:''}
-    </div>`;
-  }
+  const qrImg = j.qr_base64 ? ('data:image/png;base64,'+j.qr_base64) : (j.qr||'');
+  const pagar = j.copia_cola
+    ? `<div class="copia" id="cc">${j.copia_cola}</div>
+       <button class="btn" onclick="copiarPix()">📋 Copiar código PIX</button>
+       ${qrImg?`<div class="muted" style="margin-top:12px">ou leia o QR Code:</div><img class="qrsm" src="${qrImg}">`:''}`
+    : (j.pix?`<div class="copia">Chave PIX: ${j.pix}</div>${qrImg?`<img class="qrsm" src="${qrImg}">`:''}`:'');
+  const aviso = (j.modo==='dinamico')
+    ? `<div class="note wa" style="margin-top:12px">✅ Assim que o pagamento cair, sua passagem chega automaticamente no seu WhatsApp${npax>1?' (um PDF por passageiro)':''}.</div>`
+    : `<div class="note wa" style="margin-top:12px">📲 <b>Faça o pagamento</b> pelo PIX e volte ao <b>WhatsApp do atendimento</b> para enviar o <b>comprovante</b>. Um atendente confirma sua passagem.</div>${j.minutos?`<div class="note" style="background:#fff7ed;border-color:#fed7aa;color:#9a3412;margin-top:8px">⏳ Sua poltrona fica reservada por ${j.minutos} min.</div>`:''}`;
+  res.innerHTML=`<div class="center" style="margin-top:14px">
+    <div class="muted" style="font-weight:700;font-size:15px;color:#111;margin-bottom:6px">${j.total>0?('PIX • '+brl(j.total)):'Pague com PIX'}</div>
+    ${pagar}
+    ${aviso}
+  </div>`;
 }
 function fmtResumoData(iso){ if(!iso) return ''; const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(iso); return m?(m[3]+'/'+m[2]+'/'+m[1]):iso; }
 function mostrarRetomada(j){
