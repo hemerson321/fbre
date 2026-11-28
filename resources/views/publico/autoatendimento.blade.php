@@ -99,24 +99,40 @@ function render(){
   return render3();
 }
 
+function datasDoTrecho(o,d){
+  const m=new Map();
+  transportes(o,d).forEach(t=>t.datas.forEach(dt=>{ if(!m.has(dt.iso)) m.set(dt.iso,dt.label); }));
+  return [...m.entries()].sort((a,b)=>a[0]<b[0]?-1:1).map(e=>({iso:e[0],label:e[1]}));
+}
+function transportesNaData(o,d,iso){ return transportes(o,d).filter(t=>t.datas.some(x=>x.iso===iso)); }
 function render1(){
   const os=origens();
+  const dts = sel.destino ? datasDoTrecho(sel.origem,sel.destino) : [];
+  const opts = (sel.destino&&sel.data) ? transportesNaData(sel.origem,sel.destino,sel.data) : [];
   el('view').innerHTML=`
     <div class="lbl">De onde você sai?</div>
     <select class="fld" id="fo"><option value="">Selecione…</option>${os.map(o=>`<option ${o===sel.origem?'selected':''}>${o}</option>`).join('')}</select>
     <div class="lbl">Para onde vai?</div>
     <select class="fld" id="fd" ${sel.origem?'':'disabled'}><option value="">${sel.origem?'Selecione…':'Escolha a origem primeiro'}</option>${sel.origem?destinos(sel.origem).map(d=>`<option ${d===sel.destino?'selected':''}>${d}</option>`).join(''):''}</select>
-    <div class="lbl">Transporte disponível</div>
-    <select class="fld" id="ft" ${sel.destino?'':'disabled'}><option value="">${sel.destino?'Selecione…':'Escolha o destino primeiro'}</option>${sel.destino?transportes(sel.origem,sel.destino).map((t,i)=>`<option value="${i}" ${sel.transporte&&t.nome===sel.transporte.nome?'selected':''}>${t.nome}${t.hora?(' · '+t.hora):''}</option>`).join(''):''}</select>
     <div class="lbl">Data da viagem</div>
-    <select class="fld" id="fdt" ${sel.transporte?'':'disabled'}><option value="">${sel.transporte?'Selecione a data…':'Escolha o transporte primeiro'}</option>${sel.transporte?sel.transporte.datas.map(dt=>`<option value="${dt.iso}" ${dt.iso===sel.data?'selected':''}>${dt.label}</option>`).join(''):''}</select>
+    <select class="fld" id="fdt" ${sel.destino?'':'disabled'}><option value="">${sel.destino?(dts.length?'Escolha a data…':'Sem datas disponíveis'):'Escolha o destino primeiro'}</option>${dts.map(dt=>`<option value="${dt.iso}" ${dt.iso===sel.data?'selected':''}>${dt.label}</option>`).join('')}</select>
+    <div id="transpBox"></div>
     <div id="nota"></div>
     <button class="btn" id="b1" onclick="go2()" ${sel.transporte&&sel.data?'':'disabled'}>Continuar →</button>`;
-  el('fo').onchange=e=>{sel.origem=e.target.value;sel.destino='';sel.transporte=null;sel.data='';render1();};
-  el('fd').onchange=e=>{sel.destino=e.target.value;sel.transporte=null;sel.data='';render1();};
-  el('ft').onchange=e=>{const l=transportes(sel.origem,sel.destino);sel.transporte=e.target.value!==''?l[+e.target.value]:null;sel.data='';render1();};
-  el('fdt').onchange=e=>{sel.data=e.target.value;el('b1').disabled=!sel.data;};
-  if(sel.transporte){const t=sel.transporte;el('nota').innerHTML=`<div class="note">💺 ${t.poltrona?'Com poltrona numerada':'Lugares livres (sem marcação)'} · valor por passageiro ${brl(t.preco)}</div>`;}
+  el('fo').onchange=e=>{sel.origem=e.target.value;sel.destino='';sel.data='';sel.transporte=null;render1();};
+  el('fd').onchange=e=>{sel.destino=e.target.value;sel.data='';sel.transporte=null;render1();};
+  el('fdt').onchange=e=>{sel.data=e.target.value;sel.transporte=null;render1();};
+  const tb=el('transpBox');
+  if(sel.data && opts.length){
+    if(opts.length===1){
+      sel.transporte=opts[0];
+      tb.innerHTML=`<div class="note">🚤 <b>${opts[0].nome}</b>${opts[0].hora?(' · saída '+opts[0].hora):''} · ${opts[0].poltrona?'poltrona numerada':'sem marcação'} · ${brl(opts[0].preco)} por passageiro</div>`;
+    } else {
+      tb.innerHTML=`<div class="lbl">Transporte (mais de um nessa data)</div><select class="fld" id="ft2"><option value="">Selecione…</option>${opts.map((t,i)=>`<option value="${i}" ${sel.transporte&&t.nome===sel.transporte.nome?'selected':''}>${t.nome}${t.hora?(' · '+t.hora):''} — ${brl(t.preco)}</option>`).join('')}</select>`;
+      el('ft2').onchange=e=>{sel.transporte=e.target.value!==''?opts[+e.target.value]:null; el('b1').disabled=!(sel.transporte&&sel.data);};
+    }
+  } else if(sel.data){ tb.innerHTML=`<div class="note" style="background:#fff7ed;border-color:#fed7aa;color:#9a3412">Nenhum transporte nessa data.</div>`; }
+  el('b1').disabled=!(sel.transporte&&sel.data);
 }
 function go2(){ if(!sel.transporte.poltrona){pax.forEach(p=>p.seat='');} setStep(2); }
 
