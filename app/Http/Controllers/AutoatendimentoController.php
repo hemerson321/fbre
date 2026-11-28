@@ -374,6 +374,20 @@ class AutoatendimentoController extends Controller
             'dados' => $ctx['venda'] + ['poltronas' => $pedidas, 'total' => $total],
         ])->save();
 
+        // resumo do que o cliente cadastrou (aparece na conversa pro atendente conferir)
+        try {
+            $linhasPax = [];
+            foreach ($passageiros as $i => $px) {
+                $doc = trim((string) ($px['doc_tipo'] ?? '').' '.(string) ($px['documento'] ?? ''));
+                $nasc = ! empty($px['nascimento']) ? \Carbon\Carbon::parse($px['nascimento'])->format('d/m/Y') : '';
+                $pol = $pedidas[$i] ?? '';
+                $linhasPax[] = '• '.(($px['nome'] ?? '') ?: ('Passageiro '.($i + 1))).($doc !== '' ? ' — '.$doc : '').($nasc !== '' ? ' · nasc '.$nasc : '').($pol ? ' · poltrona '.$pol : '');
+            }
+            $dataFmt = $dataV ? $dataV->format('d/m/Y') : '';
+            $resumoCad = "📋 *Cadastro do cliente:*\n".$origem.' → '.$destino.($dataFmt !== '' ? ' · '.$dataFmt : '').($lancha ? "\nLancha: ".$lancha : '')."\n".implode("\n", $linhasPax)."\nTotal: R$ ".number_format($total, 2, ',', '.');
+            $this->atendimento->registrarSaida($conv, $resumoCad, 'humano', null, 'Sistema');
+        } catch (\Throwable $e) {}
+
         // ---- PIX DINÂMICO: cria cobrança e manda o PIX; o webhook emite e envia a passagem ----
         if ($link->pix_tipo === 'dinamico') {
             $api = PagamentoApi::where('empresa_id', $empresa->id)->where('ativo', true)->first();

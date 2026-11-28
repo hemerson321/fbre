@@ -58,7 +58,8 @@ class AtendimentoController extends Controller
         // dados da venda embutida na aba Vender (mesmo formulário do operador, sem iframe)
         $vendaInline = [];
         try {
-            $preAuto = \App\Models\AutoLink::where('conversa_id', $conversa->id)->whereIn('status', ['aguardando', 'cadastro'])->orderByDesc('id')->first();
+            $pend = \App\Models\AutoLink::where('conversa_id', $conversa->id)->whereIn('status', ['aguardando', 'cadastro'])->orderByDesc('id')->get();
+            $preAuto = $pend->first(fn ($a) => ! empty($a->dados['passageiros'] ?? [])) ?: $pend->first();
             if ($preAuto) $request->merge(['pre' => $preAuto->id]);
             $vendaInline = app(\App\Http\Controllers\PassagemController::class)->dadosFormVenda($request);
         } catch (\Throwable $e) { $vendaInline = []; }
