@@ -60,12 +60,11 @@
               <div class="grid grid-cols-7 gap-0.5">
                 <template x-for="c in calDias" :key="c.iso">
                   <button type="button" :disabled="!c.valido" @click="clicarDia(c)"
-                    :title="c.viagens.length>1 ? (c.viagens.length+' lanchas — clique p/ escolher') : (c.viagens.length===1 && !c.temAtual ? ('🚤 '+c.viagens[0].embNome+(c.viagens[0].hora?(' · '+c.viagens[0].hora):'')+' — clique pra trocar') : '')"
+                    :title="c.temAtual ? 'Dia de viagem desta lancha' : 'Escolher esta data (altera a data de viagem)'"
                     class="h-9 rounded text-sm transition relative"
-                    :class="c.sel ? 'text-white font-bold' : (c.valido ? 'font-bold hover:brightness-95' : (c.outroMes ? 'text-slate-200' : 'text-slate-300 cursor-not-allowed'))"
-                    :style="c.sel ? 'background:var(--cor1)' : (c.valido ? (c.temAtual ? 'color:var(--cor1);background:color-mix(in srgb, var(--cor2) 20%, white)' : 'color:#b45309;background:#fff7ed;border:1px dashed #f59e0b') : '')">
+                    :class="c.sel ? 'text-white font-bold' : (c.temAtual ? 'font-bold' : (c.valido ? 'text-slate-600 hover:bg-slate-100' : (c.outroMes ? 'text-slate-200' : 'text-slate-300 cursor-not-allowed')))"
+                    :style="c.sel ? 'background:var(--cor1)' : (c.temAtual ? 'color:var(--cor1);background:color-mix(in srgb, var(--cor2) 20%, white)' : '')">
                     <span x-text="c.dia"></span>
-                    <template x-if="c.valido && c.viagens.length>1"><span class="absolute top-0.5 right-0.5 text-[8px] font-extrabold" style="color:#f59e0b" x-text="c.viagens.length"></span></template>
                   </button>
                 </template>
               </div>
@@ -81,8 +80,7 @@
                 <button type="button" @click="calEscolha=null" class="text-[11px] text-slate-400">cancelar</button>
               </div>
               <div class="text-[10px] text-slate-400 mt-2 text-center leading-snug" x-show="!calEscolha">
-                <span style="color:var(--cor1)">■</span> desta lancha
-                <template x-if="calDias.some(c=>c.valido && !c.temAtual)"><span> · <span style="color:#f59e0b">▨</span> outra lancha (clique pra trocar)</span></template>
+                <span style="color:var(--cor1)">■</span> dia de viagem desta lancha · toque em qualquer dia para alterar
               </div>
               @unless(auth()->user()->ehRevendedor())
               <div class="mt-2 border-t pt-2" x-show="!calEscolha">
