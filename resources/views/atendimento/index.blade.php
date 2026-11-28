@@ -23,6 +23,12 @@
   .atd-card:hover{transform:translateY(-1px);box-shadow:0 6px 18px -8px rgba(2,6,23,.25)}
   .atd-drop.drag{border-color:var(--cor1);background:color-mix(in srgb,var(--cor1) 8%,white)}
   [x-cloak]{display:none!important}
+  /* venda embutida: força empilhar em 1 coluna no painel estreito (os lg: reagem à largura da tela, não do painel) */
+  .venda-inline{overflow-x:hidden}
+  .venda-inline *{min-width:0}
+  .venda-inline .lg\:grid-cols-12{grid-template-columns:minmax(0,1fr)!important}
+  .venda-inline .lg\:col-span-3,.venda-inline .lg\:col-span-6{grid-column:auto!important}
+  .venda-inline img,.venda-inline table{max-width:100%}
 </style>
 @include('passagens._form_venda_estilos')
 
@@ -272,7 +278,7 @@
         </div>
         <div class="flex-1 min-h-0 overflow-y-auto atd-scroll p-2 bg-slate-50">
           @if($vendaInlineOk ?? false)
-            @include('passagens._form_venda')
+            <div class="venda-inline">@include('passagens._form_venda')</div>
           @else
             <div class="p-6 text-center text-sm text-slate-400">Não consegui carregar a venda aqui. Use <b>tela cheia ↗</b>.</div>
           @endif
