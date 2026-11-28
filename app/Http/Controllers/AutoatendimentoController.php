@@ -100,7 +100,7 @@ class AutoatendimentoController extends Controller
         return view('publico.autoatendimento', [
             'empresa' => $empresa,
             'link' => $link,
-            'trechos' => $this->trechos(),
+            'trechos' => $retomar ? [] : $this->trechos(),
             'retomar' => $retomar,
             'expira_em' => $expiraEm?->toIso8601String(),
         ]);
@@ -129,41 +129,49 @@ class AutoatendimentoController extends Controller
         return ['modo' => 'dinamico', 'copia_cola' => $cob?->qr_copia_cola ?? '', 'qr_base64' => $cob?->qr_base64 ?? null, 'total' => $total, 'resumo' => $resumo];
     }
 
-    /** Monta origem→destino→transportes(datas, preço) a partir das rotas ativas. */
+    /** Monta origem→destino→transportes(datas, preço). Preços em 1 query e cache curto (link abre rápido). */
     protected function trechos(): array
     {
-        $usaTaxa = (bool) (Tenant::empresa()?->config('usa_taxa_embarque'));
-        $rotas = Rota::where('ativo', true)->whereNotNull('embarcacao_id')
-            ->with(['paradas' => fn ($q) => $q->orderBy('ordem'), 'embarcacao:id,nome,usa_poltrona'])->get();
+        $empresa = Tenant::empresa();
 
-        $mapa = []; // "origem|destino" => dados
-        foreach ($rotas as $rota) {
-            $paradas = $rota->paradas->values();
-            $emb = $rota->embarcacao;
-            if (! $emb) continue;
-            for ($i = 0; $i < $paradas->count(); $i++) {
-                for ($j = $i + 1; $j < $paradas->count(); $j++) {
-                    $o = (string) $paradas[$i]->localidade;
-                    $d = (string) $paradas[$j]->localidade;
-                    if ($o === '' || $d === '') continue;
-                    $pre = TabelaPreco::para($o, $d);
-                    $valor = $pre ? (float) $pre->passagem + ($usaTaxa ? (float) $pre->taxa_embarque : 0) : 0.0;
-                    $datas = $this->proximasDatas($paradas[$i]->dia_semana, $paradas[$i]->hora);
-                    $key = $o.'|'.$d;
-                    if (! isset($mapa[$key])) $mapa[$key] = ['origem' => $o, 'destino' => $d, 'transportes' => []];
-                    $mapa[$key]['transportes'][] = [
-                        'id' => $emb->id,
-                        'nome' => $emb->nome,
-                        'poltrona' => (bool) $emb->usa_poltrona,
-                        'preco' => $valor,
-                        'hora' => $paradas[$i]->hora ? substr((string) $paradas[$i]->hora, 0, 5) : null,
-                        'datas' => $datas,
-                    ];
+        return \Illuminate\Support\Facades\Cache::remember('autoatend_trechos_'.($empresa?->id ?? 0), 120, function () use ($empresa) {
+            $usaTaxa = (bool) ($empresa?->config('usa_taxa_embarque'));
+            $precos = [];
+            foreach (TabelaPreco::where('ativo', true)->get(['origem', 'destino', 'passagem', 'taxa_embarque']) as $tp) {
+                $precos[$tp->origem.'|'.$tp->destino] = $tp;
+            }
+            $rotas = Rota::where('ativo', true)->whereNotNull('embarcacao_id')
+                ->with(['paradas' => fn ($q) => $q->orderBy('ordem'), 'embarcacao:id,nome,usa_poltrona'])->get();
+
+            $mapa = [];
+            foreach ($rotas as $rota) {
+                $paradas = $rota->paradas->values();
+                $emb = $rota->embarcacao;
+                if (! $emb) continue;
+                for ($i = 0; $i < $paradas->count(); $i++) {
+                    for ($j = $i + 1; $j < $paradas->count(); $j++) {
+                        $o = (string) $paradas[$i]->localidade;
+                        $d = (string) $paradas[$j]->localidade;
+                        if ($o === '' || $d === '') continue;
+                        $pre = $precos[$o.'|'.$d] ?? $precos[$d.'|'.$o] ?? null;
+                        $valor = $pre ? (float) $pre->passagem + ($usaTaxa ? (float) $pre->taxa_embarque : 0) : 0.0;
+                        $datas = $this->proximasDatas($paradas[$i]->dia_semana, $paradas[$i]->hora);
+                        $key = $o.'|'.$d;
+                        if (! isset($mapa[$key])) $mapa[$key] = ['origem' => $o, 'destino' => $d, 'transportes' => []];
+                        $mapa[$key]['transportes'][] = [
+                            'id' => $emb->id,
+                            'nome' => $emb->nome,
+                            'poltrona' => (bool) $emb->usa_poltrona,
+                            'preco' => $valor,
+                            'hora' => $paradas[$i]->hora ? substr((string) $paradas[$i]->hora, 0, 5) : null,
+                            'datas' => $datas,
+                        ];
+                    }
                 }
             }
-        }
 
-        return array_values($mapa);
+            return array_values($mapa);
+        });
     }
 
     /** Próximas datas (ISO + rótulo) do dia-da-semana da parada, nos próximos 2 meses. */
