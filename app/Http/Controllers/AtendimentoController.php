@@ -64,8 +64,13 @@ class AtendimentoController extends Controller
             $vendaInline = app(\App\Http\Controllers\PassagemController::class)->dadosFormVenda($request);
         } catch (\Throwable $e) { $vendaInline = []; }
 
+        $ctxV = $conversa->contexto ?? [];
+        $temPre = isset($pend) && $pend->contains(fn ($a) => ! empty($a->dados['passageiros'] ?? []));
+        $podeVender = $temPre || empty($ctxV['venda_concluida_em']) || ! empty($ctxV['venda']);
+
         return view('atendimento.index', array_merge($vendaInline, [
             'vendaInlineOk' => ! empty($vendaInline),
+            'podeVender' => $podeVender,
             'conversas' => $lista,
             'filtro' => 'ativas',
             'aguardando' => $this->naTela(Conversa::where('status', 'aguardando'))->count(),
@@ -206,6 +211,15 @@ class AtendimentoController extends Controller
         try {
             $al = \App\Models\AutoLink::where('conversa_id', $conversa->id)->whereIn('status', ['aguardando', 'cadastro'])->orderByDesc('id')->first();
             if ($al) { $al->forceFill(['status' => 'pago'])->save(); }
+        } catch (\Throwable $e) {}
+        // venda concluída: limpa a venda em andamento da conversa (some "abrir venda"/Vender até chegar uma nova)
+        try {
+            $ctx = $conversa->contexto ?? [];
+            unset($ctx['venda'], $ctx['passageiros'], $ctx['poltronas_agente'], $ctx['poltrona_agente'], $ctx['pref_poltrona'], $ctx['lancha_agente'], $ctx['auto_link_id'], $ctx['mapa_pendente']);
+            $ctx['venda_concluida_em'] = now()->toIso8601String();
+            $ctx['ultima_passagem_id'] = $passagem->id;
+            $conversa->forceFill(['contexto' => $ctx])->save();
+            try { app(\App\Services\Vagas::class)->liberarConversa($conversa->id); } catch (\Throwable $e) {}
         } catch (\Throwable $e) {}
         return response()->json(['ok' => true, 'enviado' => $enviado]);
     }

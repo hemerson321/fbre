@@ -166,7 +166,7 @@
       {{-- abas --}}
       <div class="flex items-center gap-1 p-1.5 border-b bg-slate-50">
         <button type="button" class="atd-tab flex-1 rounded-lg px-2 py-2 text-sm font-bold text-slate-600" :data-on="tab==='rapidas'?1:0" :style="tab==='rapidas' ? 'background:var(--cor1)' : ''" @click="tab='rapidas'">⚡ Rápidas</button>
-        <button type="button" class="atd-tab flex-1 rounded-lg px-2 py-2 text-sm font-bold text-slate-600" :data-on="tab==='vender'?1:0" :style="tab==='vender' ? 'background:var(--cor2)' : ''" @click="tab='vender'; focarPassageiro()">🎫 Vender</button>
+        <button type="button" x-show="podeVender || (venda && (venda.origem || venda.destino))" class="atd-tab flex-1 rounded-lg px-2 py-2 text-sm font-bold text-slate-600" :data-on="tab==='vender'?1:0" :style="tab==='vender' ? 'background:var(--cor2)' : ''" @click="tab='vender'; focarPassageiro()">🎫 Vender</button>
         <button type="button" class="atd-tab flex-1 rounded-lg px-2 py-2 text-sm font-bold text-slate-600" :data-on="tab==='cliente'?1:0" :style="tab==='cliente' ? 'background:#334155' : ''" @click="tab='cliente'">📋 Vendas</button>
         <button type="button" @click="painel=false" class="lg:hidden btn btn-ghost btn-sm">✕</button>
       </div>
@@ -252,6 +252,7 @@
             </div>
             <div class="text-[12px] text-slate-600 mt-0.5">{{ $v->origem }} → {{ $v->destino }}@if($v->data_viagem) · {{ $v->data_viagem->format('d/m/Y') }}@endif · R$ {{ number_format((float)$v->total,2,',','.') }}</div>
             <div class="flex gap-2 mt-1.5">
+              @unless($v->cancelada)<a href="{{ route('passagens.editar',$v) }}" target="_blank" class="btn btn-primary btn-sm">✏️ Atualizar dados</a>@endunless
               <a href="{{ route('passagens.comprovante',$v) }}" target="_blank" class="btn btn-ghost btn-sm">Ver comprovante</a>
               <button type="button" @click="delVenda('{{ route('atendimento.venda.destroy',[$sel,$v]) }}')" class="btn btn-ghost btn-sm !text-rose-500" title="Apagar esta venda">🗑️</button>
             </div>
@@ -370,6 +371,7 @@ function atd(id, ultimoId, vendaIni){
     catSel: '',
     busca: '',
     vendaSrc: '',
+    podeVender: @js((bool) ($podeVender ?? true)),
     histOpen: false,
 
     init(){ this.rolar(); this.timer = setInterval(()=>this.puxar(), 4000); },
