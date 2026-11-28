@@ -158,6 +158,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/passagens/atendimento/{conversa}/assumir', [AtendimentoController::class, 'assumir'])->name('atendimento.assumir')->middleware('perm:passagem.atendimento');
     Route::post('/passagens/atendimento/{conversa}/auto-link', [\App\Http\Controllers\AutoatendimentoController::class, 'gerar'])->name('atendimento.autolink')->middleware('perm:passagem.atendimento');
     Route::post('/passagens/atendimento/{conversa}/fechar', [AtendimentoController::class, 'fechar'])->name('atendimento.fechar')->middleware('perm:passagem.atendimento');
+    Route::post('/passagens/atendimento/{conversa}/enviar-bilhete/{passagem}', [AtendimentoController::class, 'enviarBilhete'])->name('atendimento.enviar-bilhete')->middleware('perm:passagem.atendimento');
     Route::post('/passagens/atendimento/{conversa}/reiniciar', [AtendimentoController::class, 'reiniciar'])->name('atendimento.reiniciar')->middleware('perm:passagem.atendimento');
     // Atendimento — telas de atendimento (cada tela = números de WhatsApp + quem atende); só administrador
     Route::get('/passagens/atendimento-telas', [\App\Http\Controllers\AtendTelaController::class, 'index'])->name('atendimento.telas')->middleware('perm:passagem.atendimento');

@@ -92,6 +92,32 @@ class AtendimentoController extends Controller
         ]));
     }
 
+    public function enviarBilhete(Request $request, Conversa $conversa, \App\Models\Passagem $passagem)
+    {
+        abort_unless($conversa->empresa_id === Tenant::id() && $passagem->empresa_id === Tenant::id(), 404);
+        $enviado = false;
+        try {
+            if ($conversa->conexao) {
+                $pdf = app(\App\Services\PdfComprovante::class)->gerar($passagem);
+                if ($pdf) {
+                    app(\App\Services\WhatsApp::class)->enviarDocumento(
+                        $conversa->conexao, $conversa->cliente_telefone, base64_encode($pdf),
+                        'bilhete-'.$passagem->numeroFormatado().'.pdf', 'Seu bilhete em PDF 📄'
+                    );
+                    $enviado = true;
+                }
+            }
+        } catch (\Throwable $e) {}
+        try {
+            app(\App\Services\Atendimento::class)->registrarSaida(
+                $conversa,
+                '🎫 Bilhete '.$passagem->numeroFormatado().' emitido pelo atendente'.($enviado ? ' e enviado ao cliente.' : '.'),
+                'humano', auth()->id(), auth()->user()->name ?? 'Operador'
+            );
+        } catch (\Throwable $e) {}
+        return response()->json(['ok' => true, 'enviado' => $enviado]);
+    }
+
     public function responder(Request $request, Conversa $conversa, Atendimento $at)
     {
         abort_unless($conversa->empresa_id === Tenant::id(), 404);

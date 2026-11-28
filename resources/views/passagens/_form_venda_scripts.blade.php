@@ -42,6 +42,7 @@
       numeroPreview:'—',
 
       init(){
+        if(window.FBRE_ATEND){ this.imprimir='nao'; }
         const op=window.FBRE_OP||{}; this.numeroPreview=(op.prefixo||'OP')+'-'+String(op.proximoSeq||1).padStart(4,'0');
         // mapas de preco por tipo e de taxa de embarque (origem|destino[|tipo])
         (this.trechoPrecos||[]).forEach(r=>{ this.trechoMap[(String(r.origem).toLowerCase())+'|'+(String(r.destino).toLowerCase())+'|'+r.tipo_passageiro_id]={tarifa:Number(r.tarifa)||0, alim:Number(r.alimentacao)||0, integral:Number(r.integral)||0}; });
@@ -547,6 +548,7 @@
           return;
         }
         this.salvando=true;
+        if(window.FBRE_ATEND){ return this._finalizarAtendimento(d.id); }
         if(this.imprimir==='pix'){ window.location.href='/imprimir/pix-passagem/'+d.id; return; }
         if(this.imprimir==='direto'){ this.imprimirDiretoENovo(d.id); return; }
         window.location.href = d.url;
@@ -661,11 +663,15 @@
         dados.pix_cobranca_id=this.pixCobId||null;
         try{
           const r=await FBREOffline.salvarModulo('passagem', dados);
-          if(r.servidor && r.servidor.ok){ if(this.imprimir==='pix'){ window.location.href='/imprimir/pix-passagem/'+r.servidor.id; return; } if(this.imprimir==='direto'){ await this.imprimirDiretoENovo(r.servidor.id); return; } window.location.href=r.servidor.url; return; }
+          if(r.servidor && r.servidor.ok){ if(window.FBRE_ATEND){ return this._finalizarAtendimento(r.servidor.id); } if(this.imprimir==='pix'){ window.location.href='/imprimir/pix-passagem/'+r.servidor.id; return; } if(this.imprimir==='direto'){ await this.imprimirDiretoENovo(r.servidor.id); return; } window.location.href=r.servidor.url; return; }
           if(this.imprimir!=='nao') await FBREOffline.imprimirModuloLocal(r.local);
           alert('Sem conexão: passagem '+r.local.dados.numero_completo+' guardada neste aparelho. Sobe sozinha quando a internet voltar.');
           window.location.href='{{ route('passagens.create') }}';
         }catch(e){ alert('Não foi possível salvar: '+e.message); this.salvando=false; }
+      },
+      async _finalizarAtendimento(id){
+        try{ await fetch(window.FBRE_ATEND.enviarBase+id, {method:'POST',headers:{'X-CSRF-TOKEN':FBRE.csrf,'Accept':'application/json'},credentials:'same-origin'}); }catch(e){}
+        window.location.href = '/passagens/atendimento/'+window.FBRE_ATEND.conversaId;
       },
       async atualizarVenda(ev){
         if(!this.validarPassageiros()) return;
