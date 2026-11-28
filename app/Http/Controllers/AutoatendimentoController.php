@@ -189,7 +189,7 @@ class AutoatendimentoController extends Controller
                 $precos[mb_strtolower(trim((string) $tp->origem).'|'.trim((string) $tp->destino))] = $tp;
             }
             $rotas = Rota::where('ativo', true)->whereNotNull('embarcacao_id')
-                ->with(['paradas' => fn ($q) => $q->orderBy('ordem'), 'embarcacao:id,nome,usa_poltrona'])->get();
+                ->with(['paradas' => fn ($q) => $q->orderBy('ordem'), 'embarcacao:id,nome,usa_poltrona,regra_idade'])->get();
 
             $mapa = [];
             foreach ($rotas as $rota) {
@@ -221,7 +221,9 @@ class AutoatendimentoController extends Controller
                         } else {
                             $base += $usaTaxa ? ($taxaMap[$ok] ?? $taxaMap[$dk] ?? 0.0) : 0.0;
                         }
-                        $valor = round($base, 2);
+                        $pl = \App\Services\PrecoPassageiro::paraLink($o, $d, $emb);
+                        $valor = (float) ($pl['normal']['valor'] ?: round($base, 2));
+                        if (! $pl['normal']['valor']) $pl['normal']['valor'] = $valor;
                         $datas = $fixasDatas ?? $this->proximasDatas($paradas[$i]->dia_semana, $paradas[$i]->hora);
                         $key = $o.'|'.$d;
                         if (! isset($mapa[$key])) $mapa[$key] = ['origem' => $o, 'destino' => $d, 'transportes' => []];
@@ -230,6 +232,8 @@ class AutoatendimentoController extends Controller
                             'nome' => $emb->nome,
                             'poltrona' => (bool) $emb->usa_poltrona,
                             'preco' => $valor,
+                            'tipos' => $pl['tipos'],
+                            'normal' => $pl['normal'],
                             'hora' => $paradas[$i]->hora ? substr((string) $paradas[$i]->hora, 0, 5) : null,
                             'datas' => $datas,
                         ];
@@ -351,8 +355,18 @@ class AutoatendimentoController extends Controller
         }
 
         // preço (mesma fonte da venda do operador — TrechoPreco, com tabela_precos de fallback)
-        $unit = $this->precoNormal($origem, $destino);
-        $total = round($unit * $n, 2);
+        $embObj = \App\Models\Embarcacao::where('nome', (string) $lancha)->first();
+        $tiposPax = []; $valoresPax = [];
+        foreach (array_values($data['passageiros']) as $i => $px) {
+            $tp = \App\Services\PrecoPassageiro::tipoPorIdade($px['nascimento'] ?? null, $embObj);
+            $tiposPax[$i] = $tp;
+            $valoresPax[$i] = \App\Services\PrecoPassageiro::valor($origem, $destino, $tp);
+        }
+        if (array_sum($valoresPax) <= 0) { // sem tabela por tipo: cai no preço normal de antes
+            $unit = $this->precoNormal($origem, $destino);
+            $valoresPax = array_fill(0, $n, $unit);
+        }
+        $total = round(array_sum($valoresPax), 2);
 
         // grava a MESMA "venda" que o agente usa (o pipeline de emissão lê daqui)
         $passageiros = array_map(fn ($px) => [
@@ -361,7 +375,12 @@ class AutoatendimentoController extends Controller
             'doc_tipo' => trim((string) ($px['doc_tipo'] ?? '')) ?: null,
             'sexo' => in_array(($px['sexo'] ?? ''), ['M', 'F'], true) ? $px['sexo'] : null,
             'nascimento' => trim((string) ($px['nascimento'] ?? '')) ?: null,
-        ], $data['passageiros']);
+        ], array_values($data['passageiros']));
+        foreach ($passageiros as $i => $pxx) {
+            $passageiros[$i]['tipo_id'] = $tiposPax[$i]?->id;
+            $passageiros[$i]['tipo'] = $tiposPax[$i]?->nome;
+            $passageiros[$i]['valor'] = $valoresPax[$i] ?? 0;
+        }
 
         $ctx = $conv->contexto ?? [];
         $ctx['venda'] = [
@@ -385,7 +404,7 @@ class AutoatendimentoController extends Controller
                 $doc = trim((string) ($px['doc_tipo'] ?? '').' '.(string) ($px['documento'] ?? ''));
                 $nasc = ! empty($px['nascimento']) ? \Carbon\Carbon::parse($px['nascimento'])->format('d/m/Y') : '';
                 $pol = $pedidas[$i] ?? '';
-                $linhasPax[] = '• '.(($px['nome'] ?? '') ?: ('Passageiro '.($i + 1))).($doc !== '' ? ' — '.$doc : '').($nasc !== '' ? ' · nasc '.$nasc : '').((($px['sexo'] ?? '') === 'M') ? ' · masc.' : ((($px['sexo'] ?? '') === 'F') ? ' · fem.' : '')).($pol ? ' · poltrona '.$pol : '');
+                $linhasPax[] = '• '.(($px['nome'] ?? '') ?: ('Passageiro '.($i + 1))).(! empty($px['tipo']) ? ' ('.$px['tipo'].(isset($px['valor']) ? ' · R$ '.number_format((float) $px['valor'], 2, ',', '.') : '').')' : '').($doc !== '' ? ' — '.$doc : '').($nasc !== '' ? ' · nasc '.$nasc : '').((($px['sexo'] ?? '') === 'M') ? ' · masc.' : ((($px['sexo'] ?? '') === 'F') ? ' · fem.' : '')).($pol ? ' · poltrona '.$pol : '');
             }
             $dataFmt = $dataV ? $dataV->format('d/m/Y') : '';
             $resumoCad = "📋 *Cadastro do cliente:*\n".$origem.' → '.$destino.($dataFmt !== '' ? ' · '.$dataFmt : '').($lancha ? "\nLancha: ".$lancha : '')."\n".implode("\n", $linhasPax)."\nTotal: R$ ".number_format($total, 2, ',', '.');

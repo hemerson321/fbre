@@ -178,7 +178,7 @@ function render1(){
   const tb=el('transpBox');
   if(sel.data && opts.length){
     if(opts.length===1){ sel.transporte=opts[0];
-      tb.innerHTML=`<div class="note">🚤 <b>${opts[0].nome}</b>${opts[0].hora?(' · saída '+opts[0].hora):''} · ${opts[0].poltrona?'poltrona numerada':'sem marcação'} · ${brl(opts[0].preco)} por passageiro</div>`;
+      tb.innerHTML=`<div class="note">🚤 <b>${opts[0].nome}</b>${opts[0].hora?(' · saída '+opts[0].hora):''} · ${opts[0].poltrona?'poltrona numerada':'sem marcação'} · ${brl(opts[0].preco)} por adulto</div>`;
     } else {
       tb.innerHTML=`<div class="lbl">Transporte (mais de um nessa data)</div><select class="fld" id="ft2"><option value="">Selecione…</option>${opts.map((t,i)=>`<option value="${i}" ${sel.transporte&&t.nome===sel.transporte.nome?'selected':''}>${t.nome}${t.hora?(' · '+t.hora):''} — ${brl(t.preco)}</option>`).join('')}</select>`;
       el('ft2').onchange=e=>{sel.transporte=e.target.value!==''?opts[+e.target.value]:null; if(sel.transporte) go2();};
@@ -242,7 +242,8 @@ function render2(){
       `}
       <div class="gap"></div>
       <label class="minilbl">Data de nascimento</label>
-      <input class="fld" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" value="${p.nasc}" oninput="pax[${i}].nasc=this.value=fmtData(this.value)">
+      <input class="fld" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" value="${p.nasc}" oninput="pax[${i}].nasc=this.value=fmtData(this.value); markTipo(${i})">
+      <div class="docmsg" id="tp${i}">${dataBrOk(p.nasc)?('<span style="color:#166534;font-weight:700">'+tipoDoPax(p).nome+' · '+brl(tipoDoPax(p).valor)+'</span>'):''}</div>
       <div class="gap"></div>
       <label class="minilbl">Sexo</label>
       <select class="fld" onchange="pax[${i}].sexo=this.value"><option value="">Selecione…</option><option value="M" ${p.sexo==='M'?'selected':''}>Masculino</option><option value="F" ${p.sexo==='F'?'selected':''}>Feminino</option></select>
@@ -253,6 +254,10 @@ function render2(){
     <button class="btn" onclick="go3()">Continuar →</button>
     <button class="btn ghost" onclick="setStep(1)">← Voltar</button>`;
 }
+function idadeDe(br){const m=/^(\d{2})\/(\d{2})\/(\d{4})$/.exec((br||'').trim());if(!m)return null;const d=new Date(+m[3],+m[2]-1,+m[1]);if(isNaN(d.getTime()))return null;const h=new Date();let a=h.getFullYear()-d.getFullYear();const mm=h.getMonth()-d.getMonth();if(mm<0||(mm===0&&h.getDate()<d.getDate()))a--;return a>=0?a:null;}
+function tipoDoPax(p){const t=sel.transporte||{};const n=t.normal||{nome:'Adulto',valor:t.preco};const a=idadeDe(p.nasc);if(a===null)return n;let best=null,span=1e9;(t.tipos||[]).forEach(b=>{if(b.min==null&&b.max==null)return;if((b.min==null||a>=b.min)&&(b.max==null||a<=b.max)){const s=(b.max==null?120:b.max)-(b.min==null?0:b.min);if(s<span){span=s;best=b;}}});return best||n;}
+function totalPax(){return Math.round(pax.reduce((s,p)=>s+Number(tipoDoPax(p).valor||0),0)*100)/100;}
+function markTipo(i){const e=document.getElementById('tp'+i);if(!e)return;if(!dataBrOk(pax[i].nasc)){e.innerHTML='';return;}const t=tipoDoPax(pax[i]);e.innerHTML='<span style="color:#166534;font-weight:700">'+t.nome+' · '+brl(t.valor)+'</span>';}
 function addPax(){pax.push({nome:'',doc:'CPF',cpf:'',nasc:'',sexo:'',seat:''});render2();}
 function delPax(i){pax.splice(i,1);render2();}
 function go3(){
@@ -297,8 +302,8 @@ function render3(){
       <div class="r"><span>Trecho</span><span>${sel.origem} → ${sel.destino}</span></div>
       <div class="r"><span>Transporte</span><span>${sel.transporte.nome}</span></div>
       <div class="r"><span>Data</span><span>${(sel.transporte.datas.find(d=>d.iso===sel.data)||{}).label||sel.data}</span></div>
-      ${pax.map((p,i)=>`<div class="r"><span>${p.nome||('Passageiro '+(i+1))}${p.seat?(' · '+p.seat):''}</span><span>${brl(sel.transporte.preco)}</span></div>`).join('')}
-      <div class="tot"><span>Total</span><span>${brl(sel.transporte.preco*pax.length)}</span></div>
+      ${pax.map((p,i)=>{const tp=tipoDoPax(p);return `<div class="r"><span>${p.nome||('Passageiro '+(i+1))} <small style="color:#667">· ${tp.nome}</small>${p.seat?(' · '+p.seat):''}</span><span>${brl(tp.valor)}</span></div>`;}).join('')}
+      <div class="tot"><span>Total</span><span>${brl(totalPax())}</span></div>
     </div>
     <div class="err" id="erro3"></div>
     <button class="btn" id="bfin" onclick="finalizar()">Finalizar e gerar PIX</button>
