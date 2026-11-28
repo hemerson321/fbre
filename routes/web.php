@@ -31,6 +31,11 @@ use Illuminate\Support\Facades\Route;
 // ---------------- Pré-cadastro público (cliente via QR, sem login) ----------------
 Route::get('/pre/{slug}', [PreCadastroPublicController::class, 'form'])->where('slug', '[a-z0-9-]+')->name('pre.form');
 Route::post('/pre/{slug}', [PreCadastroPublicController::class, 'store'])->where('slug', '[a-z0-9-]+')->name('pre.store');
+
+// Autoatendimento publico — cliente cadastra a propria passagem pelo link do WhatsApp (sem login)
+Route::get('/cad/{token}', [\App\Http\Controllers\AutoatendimentoController::class, 'form'])->where('token', '[a-z0-9]+')->name('auto.form');
+Route::post('/cad/{token}/poltronas', [\App\Http\Controllers\AutoatendimentoController::class, 'poltronas'])->where('token', '[a-z0-9]+')->name('auto.poltronas');
+Route::post('/cad/{token}/finalizar', [\App\Http\Controllers\AutoatendimentoController::class, 'finalizar'])->where('token', '[a-z0-9]+')->name('auto.finalizar');
 Route::get('/pre/{slug}/ok/{codigo}', [PreCadastroPublicController::class, 'ok'])->where('slug', '[a-z0-9-]+')->name('pre.ok');
 
 // Webhook de WhatsApp (publico, sem login) — Evolution (nao oficial) e Meta Cloud (oficial)
@@ -151,6 +156,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/passagens/atendimento/{conversa}/mensagens', [AtendimentoController::class, 'mensagens'])->name('atendimento.mensagens')->middleware('perm:passagem.atendimento');
     Route::post('/passagens/atendimento/{conversa}/responder', [AtendimentoController::class, 'responder'])->name('atendimento.responder')->middleware('perm:passagem.atendimento');
     Route::post('/passagens/atendimento/{conversa}/assumir', [AtendimentoController::class, 'assumir'])->name('atendimento.assumir')->middleware('perm:passagem.atendimento');
+    Route::post('/passagens/atendimento/{conversa}/auto-link', [\App\Http\Controllers\AutoatendimentoController::class, 'gerar'])->name('atendimento.autolink')->middleware('perm:passagem.atendimento');
     Route::post('/passagens/atendimento/{conversa}/fechar', [AtendimentoController::class, 'fechar'])->name('atendimento.fechar')->middleware('perm:passagem.atendimento');
     Route::post('/passagens/atendimento/{conversa}/reiniciar', [AtendimentoController::class, 'reiniciar'])->name('atendimento.reiniciar')->middleware('perm:passagem.atendimento');
     // Atendimento — telas de atendimento (cada tela = números de WhatsApp + quem atende); só administrador

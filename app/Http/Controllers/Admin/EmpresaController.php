@@ -77,6 +77,9 @@ class EmpresaController extends Controller
         $config['etiqueta_bag_mm_w'] = max(0, min(120, (int) $request->input('etiqueta_bag_mm_w', 0))); // 0 = mesma largura da via
         $config['etiqueta_bag_mm_h'] = max(0, min(400, (int) $request->input('etiqueta_bag_mm_h', 0))); // 0 = automatico (bagagem mais comprida em papel continuo)
         $config['etiqueta_girar'] = ((int) $request->input('etiqueta_girar', 1)) === 1;
+        $config['autoatend_ativo'] = $request->boolean('autoatend_ativo');
+        $config['autoatend_pix'] = in_array($request->input('autoatend_pix'), ['dinamico', 'estatico'], true) ? $request->input('autoatend_pix') : 'dinamico';
+        $config['autoatend_hold_min'] = max(5, min(240, (int) $request->input('autoatend_hold_min', 30)));
         $fusosOk = ['America/Manaus', 'America/Sao_Paulo', 'America/Belem', 'America/Rio_Branco', 'America/Boa_Vista', 'America/Porto_Velho', 'America/Cuiaba', 'America/Fortaleza', 'America/Recife'];
         $fuso = (string) $request->input('fuso');
         $config['fuso'] = in_array($fuso, $fusosOk, true) ? $fuso : 'America/Manaus';

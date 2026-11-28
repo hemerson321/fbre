@@ -139,6 +139,7 @@
             <label class="btn btn-ghost btn-sm cursor-pointer !px-2" title="Vídeo"><span>🎥</span><input type="file" x-ref="vid" accept="video/*" class="hidden" @change="pegarArq($event)"></label>
             <label class="btn btn-ghost btn-sm cursor-pointer !px-2" title="Arquivo"><span>📎</span><input type="file" x-ref="doc" class="hidden" @change="pegarArq($event)"></label>
             <button type="button" class="btn btn-ghost btn-sm !px-2" title="Respostas rápidas" @click="tab='rapidas'; painel=true">⚡</button>
+            <button type="button" class="btn btn-ghost btn-sm !px-2" title="Mandar link de cadastro (autoatendimento)" @click="gerarLink()">🔗</button>
           </div>
           <textarea x-ref="txt" x-model="texto" rows="1" @keydown.enter.exact.prevent="enviar()" @input="autoGrow()" class="input flex-1 !min-h-[42px] max-h-32 resize-none py-2.5" placeholder="Escreva uma mensagem…  (Enter envia)"></textarea>
           <button type="submit" :disabled="sending" class="btn btn-primary shrink-0 !px-4"><span x-show="!sending">Enviar</span><span x-show="sending" x-cloak>…</span></button>
@@ -332,6 +333,17 @@ function atd(id, ultimoId, vendaIni){
         if(d && d.ok===false){ alert(d.erro||'Não enviou.'); }
         else { this.texto=''; this.limparArq(); this.autoGrow(); await this.puxar(); }
       }catch(e){ alert('Falha de conexão ao enviar.'); }
+      this.sending=false;
+    },
+
+    async gerarLink(tipo){
+      if(this.sending) return; this.sending=true;
+      try{
+        var fd=new FormData(); fd.append('_token','{{ csrf_token() }}'); if(tipo) fd.append('pix', tipo);
+        var r=await fetch('{{ route('atendimento.autolink',$sel) }}', {method:'POST', headers:{'X-Requested-With':'fetch','Accept':'application/json'}, body:fd});
+        var d=await r.json().catch(()=>({ok:false}));
+        if(d && d.ok){ await this.puxar(); } else { alert(d.erro||'Não consegui gerar o link.'); }
+      }catch(e){ alert('Falha ao gerar o link.'); }
       this.sending=false;
     },
 

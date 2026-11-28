@@ -24,6 +24,25 @@
   <div class="sm:col-span-2"><label class="label">Chave PIX (impressa no comprovante)</label><input name="pix" class="input" value="{{ old('pix',$empresa->pix) }}"></div>
   <div class="sm:col-span-2"><label class="label">Rodapé do comprovante</label><textarea name="rodape_comprovante" rows="2" class="input !min-h-[60px] py-2">{{ old('rodape_comprovante',$empresa->rodape_comprovante) }}</textarea></div>
   <div class="sm:col-span-2"><label class="label">Aviso em destaque no topo do bilhete</label><textarea name="aviso_comprovante" rows="2" class="input !min-h-[60px] py-2" placeholder="Ex.: Passageiro no porto com 1 hora de antecedência à saída da embarcação">{{ old('aviso_comprovante',$empresa->aviso_comprovante) }}</textarea></div>
+  <div class="sm:col-span-2 border rounded-lg px-3 py-2 bg-emerald-50 border-emerald-200" x-data="{ on: {{ $empresa->config('autoatend_ativo', false) ? 'true' : 'false' }} }">
+    <label class="flex items-start gap-2 text-sm font-semibold">
+      <input type="checkbox" name="autoatend_ativo" value="1" x-model="on" @checked($empresa->config('autoatend_ativo', false)) class="w-5 h-5 rounded mt-0.5 shrink-0">
+      <span>🔗 Autoatendimento por link <span class="block font-normal text-xs text-slate-500">No atendimento, o operador manda um link e o próprio cliente cadastra a passagem (poltrona, PIX) por uma tela simples. Sem IA.</span></span>
+    </label>
+    <div x-show="on" x-cloak class="grid sm:grid-cols-2 gap-2 mt-2">
+      <div>
+        <label class="label text-xs">Tipo de PIX</label>
+        <select name="autoatend_pix" class="input !min-h-[40px]">
+          <option value="dinamico" @selected($empresa->config('autoatend_pix','dinamico')==='dinamico')>Dinâmico — paga e a passagem chega sozinha</option>
+          <option value="estatico" @selected($empresa->config('autoatend_pix','dinamico')==='estatico')>Estático — cliente manda o comprovante</option>
+        </select>
+      </div>
+      <div>
+        <label class="label text-xs">Reserva da poltrona no PIX estático (min)</label>
+        <input type="number" name="autoatend_hold_min" min="5" max="240" class="input !min-h-[40px]" value="{{ $empresa->config('autoatend_hold_min', 30) }}">
+      </div>
+    </div>
+  </div>
   <label class="sm:col-span-2 flex items-start gap-2 py-1.5 cursor-pointer border rounded-lg px-3 bg-slate-50">
     <input type="checkbox" name="comprovante_dados_completos" value="1" @checked($empresa->config('comprovante_dados_completos', false)) class="w-5 h-5 rounded mt-0.5 shrink-0">
     <span><span class="font-semibold">Mostrar razão social e endereço completo no bilhete</span><br><span class="text-xs text-slate-500">Desligado (padrão): o bilhete mostra só o nome, CNPJ e telefone. Ligado: inclui a razão social e o endereço.</span></span>

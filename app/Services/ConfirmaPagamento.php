@@ -268,6 +268,11 @@ class ConfirmaPagamento
             $ctx['passagem_id'] = $p->id;
             unset($ctx['poltronas_agente'], $ctx['poltrona_agente'], $ctx['ocioso_aviso_em']); // a reserva virou venda
             $conv->forceFill(['contexto' => $ctx])->save();
+
+            // autoatendimento: marca o link como pago
+            if (! empty($ctx['auto_link_id'])) {
+                try { \App\Models\AutoLink::withoutGlobalScopes()->where('id', $ctx['auto_link_id'])->update(['status' => 'pago', 'passagem_id' => $p->id]); } catch (\Throwable $e) {}
+            }
             $cob->forceFill(['referencia_tipo' => \App\Models\Passagem::class, 'referencia_id' => $p->id])->save();
 
             // envia o código da passagem pro cliente (texto)

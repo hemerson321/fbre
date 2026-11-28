@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="csrf-token" content="{{ csrf_token() }}">
+<title>Cadastrar passagem · {{ $empresa->nomeExibicao() }}</title>
+@php $cor = $empresa->cor_primaria ?: '#0b1a33'; @endphp
+<style>
+  :root{--nav:{{ $cor }};--ac:#0e9f6e;--ac2:#0b7d57;--line:#e5e7eb}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;background:#f7f9fc;font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#111}
+  .wrap{max-width:460px;margin:0 auto;min-height:100vh;background:#f7f9fc}
+  .hd{background:var(--nav);color:#fff;padding:16px 16px calc(14px + env(safe-area-inset-top,0px));display:flex;align-items:center;gap:11px;position:sticky;top:0;z-index:5}
+  .logo{width:44px;height:44px;border-radius:11px;background:#fff;color:var(--nav);font-weight:900;font-size:15px;display:flex;align-items:center;justify-content:center;flex:none;overflow:hidden}
+  .logo img{width:100%;height:100%;object-fit:contain}
+  .emp{font-weight:800;font-size:16px;line-height:1.1}.hd .t{font-size:12.5px;opacity:.85;margin-top:2px}
+  .steps{display:flex;gap:6px;padding:10px 16px 0;background:var(--nav)}
+  .steps div{flex:1;height:4px;border-radius:3px;background:#ffffff33}.steps div.on{background:var(--ac)}
+  .body{padding:16px 16px calc(24px + env(safe-area-inset-bottom,0px))}
+  .lbl{font-size:12px;font-weight:700;color:#445;margin:14px 0 5px;text-transform:uppercase;letter-spacing:.03em}
+  .fld{width:100%;padding:13px 12px;border:1.5px solid var(--line);border-radius:12px;font-size:16px;background:#fff;color:#111}
+  .fld:disabled{background:#eef2f6;color:#99a}
+  .fld:focus{outline:none;border-color:var(--ac)}
+  .note{font-size:13px;color:#475;background:#ecfdf5;border:1px solid #bbf7d0;border-radius:12px;padding:11px;margin-top:12px;line-height:1.4}
+  .pax{border:1.5px solid var(--line);border-radius:14px;padding:12px;margin-top:12px;background:#fff}
+  .pax .ph{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+  .pax .ph b{font-size:14px;color:var(--nav)}
+  .pax .rm{border:0;background:#fee2e2;color:#991b1b;border-radius:8px;font-size:12px;font-weight:700;padding:4px 9px;cursor:pointer}
+  .gap{height:9px}
+  .seatbtn{width:100%;padding:13px 12px;border:1.5px dashed var(--ac);border-radius:12px;font-size:15px;background:#ecfdf5;color:var(--ac2);font-weight:700;cursor:pointer;text-align:center}
+  .seatbtn.has{border-style:solid;background:var(--ac);color:#fff}
+  .add{width:100%;margin-top:12px;padding:13px;border:1.5px dashed #94a3b8;border-radius:12px;background:#fff;color:#334;font-weight:700;font-size:15px;cursor:pointer}
+  .btn{width:100%;margin-top:16px;padding:15px;border:0;border-radius:14px;background:var(--ac);color:#fff;font-weight:800;font-size:16px;cursor:pointer}
+  .btn:disabled{opacity:.5}
+  .btn.ghost{background:#fff;color:var(--nav);border:1.5px solid var(--line)}
+  .resumo{background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:14px;margin-top:4px}
+  .resumo .r{display:flex;justify-content:space-between;font-size:14px;padding:4px 0;border-bottom:1px dashed #eceff3}.resumo .r:last-child{border:0}
+  .tot{display:flex;justify-content:space-between;font-weight:800;font-size:18px;margin-top:8px;color:var(--nav)}
+  .ov{position:fixed;inset:0;background:#0007;display:none;align-items:flex-end;z-index:30}.ov.show{display:flex}
+  .sheet{background:#fff;width:100%;max-width:460px;margin:0 auto;border-radius:18px 18px 0 0;padding:14px 14px calc(20px + env(safe-area-inset-bottom,0px));max-height:88%;overflow:auto}
+  .legend{display:flex;flex-wrap:wrap;gap:12px;font-size:11.5px;color:#556;margin:8px 0 12px}
+  .legend i{width:14px;height:14px;border-radius:4px;display:inline-block;vertical-align:-2px;margin-right:4px}
+  .srow{display:flex;justify-content:center;gap:16px;margin:6px 0}
+  .sblk{display:flex;gap:6px}
+  .st{width:42px;padding:9px 0;border-radius:9px;font-size:12px;font-weight:700;text-align:center;border:1.5px solid var(--line);background:#fff;cursor:pointer}
+  .st.free{border-color:#bbf7d0;background:#f0fdf4;color:#166534}
+  .st.taken{background:#f1f5f9;color:#aab;cursor:not-allowed;text-decoration:line-through}
+  .st.mine{background:var(--ac);color:#fff;border-color:var(--ac)}
+  .st.other{background:#fef9c3;color:#854d0e;border-color:#fde68a;cursor:not-allowed}
+  .qr{width:210px;height:210px;margin:14px auto;display:block;border:6px solid var(--nav);border-radius:12px}
+  .copia{word-break:break-all;background:#f1f5f9;border:1px solid var(--line);border-radius:10px;padding:10px;font-size:12px;margin-top:8px}
+  .center{text-align:center}.muted{color:#667;font-size:12.5px}
+  .err{background:#fee2e2;color:#991b1b;border-radius:10px;padding:10px;font-size:13px;margin-top:10px;display:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hd">
+    <div class="logo">@if($empresa->logo)<img src="/{{ $empresa->logo }}" alt="">@else{{ mb_strtoupper(mb_substr($empresa->nomeExibicao(),0,2)) }}@endif</div>
+    <div><div class="emp">{{ $empresa->nomeExibicao() }}</div><div class="t">Cadastre sua passagem</div></div>
+  </div>
+  <div class="steps"><div id="s1" class="on"></div><div id="s2"></div><div id="s3"></div></div>
+  <div class="body" id="view"></div>
+</div>
+
+<div class="ov" id="ov"><div class="sheet">
+  <h3 style="margin:4px 0 2px">Escolha a poltrona</h3>
+  <div class="legend">
+    <span><i style="background:#f0fdf4;border:1.5px solid #bbf7d0"></i>Livre</span>
+    <span><i style="background:{{ $cor }}"></i>Sua</span>
+    <span><i style="background:#fef9c3;border:1.5px solid #fde68a"></i>Outro passageiro</span>
+    <span><i style="background:#f1f5f9"></i>Ocupada</span>
+  </div>
+  <div id="grid" class="center muted">carregando…</div>
+  <button class="btn ghost" onclick="closeSeat()">Fechar</button>
+</div></div>
+
+<script>
+const TOKEN=@json($link->token), PIXTIPO=@json($link->pix_tipo);
+const TRECHOS=@json($trechos);
+const URL_POL=@json(route('auto.poltronas',['token'=>$link->token]));
+const URL_FIN=@json(route('auto.finalizar',['token'=>$link->token]));
+const CSRF=document.querySelector('meta[name=csrf-token]').content;
+let step=1, pickFor=0, mapa=null;
+let sel={origem:'',destino:'',transporte:null,data:''};
+let pax=[{nome:'',cpf:'',seat:''}];
+
+const el=id=>document.getElementById(id);
+function setStep(n){step=n;['s1','s2','s3'].forEach((id,i)=>el(id).classList.toggle('on',i<n));render();window.scrollTo(0,0);}
+function origens(){return [...new Set(TRECHOS.map(t=>t.origem))];}
+function destinos(o){return [...new Set(TRECHOS.filter(t=>t.origem===o).map(t=>t.destino))];}
+function transportes(o,d){const t=TRECHOS.find(x=>x.origem===o&&x.destino===d);return t?t.transportes:[];}
+function brl(v){return 'R$ '+Number(v||0).toLocaleString('pt-BR',{minimumFractionDigits:2});}
+
+function render(){
+  if(step===1) return render1();
+  if(step===2) return render2();
+  return render3();
+}
+
+function render1(){
+  const os=origens();
+  el('view').innerHTML=`
+    <div class="lbl">De onde você sai?</div>
+    <select class="fld" id="fo"><option value="">Selecione…</option>${os.map(o=>`<option ${o===sel.origem?'selected':''}>${o}</option>`).join('')}</select>
+    <div class="lbl">Para onde vai?</div>
+    <select class="fld" id="fd" ${sel.origem?'':'disabled'}><option value="">${sel.origem?'Selecione…':'Escolha a origem primeiro'}</option>${sel.origem?destinos(sel.origem).map(d=>`<option ${d===sel.destino?'selected':''}>${d}</option>`).join(''):''}</select>
+    <div class="lbl">Transporte disponível</div>
+    <select class="fld" id="ft" ${sel.destino?'':'disabled'}><option value="">${sel.destino?'Selecione…':'Escolha o destino primeiro'}</option>${sel.destino?transportes(sel.origem,sel.destino).map((t,i)=>`<option value="${i}" ${sel.transporte&&t.nome===sel.transporte.nome?'selected':''}>${t.nome}${t.hora?(' · '+t.hora):''}</option>`).join(''):''}</select>
+    <div class="lbl">Data da viagem</div>
+    <select class="fld" id="fdt" ${sel.transporte?'':'disabled'}><option value="">${sel.transporte?'Selecione a data…':'Escolha o transporte primeiro'}</option>${sel.transporte?sel.transporte.datas.map(dt=>`<option value="${dt.iso}" ${dt.iso===sel.data?'selected':''}>${dt.label}</option>`).join(''):''}</select>
+    <div id="nota"></div>
+    <button class="btn" id="b1" onclick="go2()" ${sel.transporte&&sel.data?'':'disabled'}>Continuar →</button>`;
+  el('fo').onchange=e=>{sel.origem=e.target.value;sel.destino='';sel.transporte=null;sel.data='';render1();};
+  el('fd').onchange=e=>{sel.destino=e.target.value;sel.transporte=null;sel.data='';render1();};
+  el('ft').onchange=e=>{const l=transportes(sel.origem,sel.destino);sel.transporte=e.target.value!==''?l[+e.target.value]:null;sel.data='';render1();};
+  el('fdt').onchange=e=>{sel.data=e.target.value;el('b1').disabled=!sel.data;};
+  if(sel.transporte){const t=sel.transporte;el('nota').innerHTML=`<div class="note">💺 ${t.poltrona?'Com poltrona numerada':'Lugares livres (sem marcação)'} · valor por passageiro ${brl(t.preco)}</div>`;}
+}
+function go2(){ if(!sel.transporte.poltrona){pax.forEach(p=>p.seat='');} setStep(2); }
+
+function render2(){
+  const pol=sel.transporte.poltrona;
+  el('view').innerHTML=`
+    <div class="lbl">Passageiros</div>
+    ${pax.map((p,i)=>`<div class="pax">
+      <div class="ph"><b>Passageiro ${i+1}</b>${pax.length>1?`<button class="rm" onclick="delPax(${i})">remover</button>`:''}</div>
+      <input class="fld" placeholder="Nome completo" value="${p.nome}" oninput="pax[${i}].nome=this.value">
+      <div class="gap"></div>
+      <input class="fld" placeholder="CPF (opcional)" value="${p.cpf}" oninput="pax[${i}].cpf=this.value">
+      ${pol?`<div class="gap"></div><button class="seatbtn ${p.seat?'has':''}" onclick="openSeat(${i})">${p.seat?('Poltrona '+p.seat+' ✓'):'Escolher poltrona'}</button>`:''}
+    </div>`).join('')}
+    <button class="add" onclick="addPax()">+ Adicionar passageiro</button>
+    <div class="err" id="erro2"></div>
+    <button class="btn" onclick="go3()">Revisar →</button>
+    <button class="btn ghost" onclick="setStep(1)">← Voltar</button>`;
+}
+function addPax(){pax.push({nome:'',cpf:'',seat:''});render2();}
+function delPax(i){pax.splice(i,1);render2();}
+function go3(){
+  for(const p of pax){ if(!p.nome.trim()){return showErr('erro2','Preencha o nome de todos os passageiros.');} }
+  if(sel.transporte.poltrona){ for(const p of pax){ if(!p.seat){return showErr('erro2','Escolha a poltrona de cada passageiro.');} } }
+  setStep(3);
+}
+function showErr(id,msg){const e=el(id);if(e){e.textContent=msg;e.style.display='block';}}
+
+async function openSeat(i){
+  pickFor=i; el('ov').classList.add('show'); el('grid').innerHTML='<div class="center muted">carregando…</div>';
+  try{
+    const r=await fetch(URL_POL,{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-TOKEN':CSRF},body:JSON.stringify({origem:sel.origem,destino:sel.destino,data:sel.data,lancha:sel.transporte.nome})});
+    const j=await r.json(); mapa=(j.ok&&j.mapa)?j.mapa:null; drawSeats();
+  }catch(e){ el('grid').innerHTML='<div class="center muted">Não consegui carregar o mapa.</div>'; }
+}
+function closeSeat(){el('ov').classList.remove('show');}
+function drawSeats(){
+  if(!mapa){el('grid').innerHTML='<div class="center muted">Essa lancha não tem mapa de poltronas.</div>';return;}
+  const oc=(mapa.ocupadas||[]).map(s=>String(s).toLowerCase());
+  const mine=pax[pickFor].seat, others=pax.filter((p,j)=>j!==pickFor).map(p=>p.seat).filter(Boolean);
+  const cell=id=>{const low=String(id).toLowerCase();let c='st free',dis='';
+    if(oc.includes(low)){c='st taken';dis='disabled';}
+    else if(others.includes(id)){c='st other';dis='disabled';}
+    else if(mine===id){c='st mine';}
+    return `<button class="${c}" ${dis} onclick="chooseSeat('${id}')">${id}</button>`;};
+  el('grid').innerHTML=(mapa.linhas||[]).map(row=>`<div class="srow">
+    <div class="sblk">${(row[0]||[]).map(cell).join('')}</div>
+    <div class="sblk">${(row[1]||[]).map(cell).join('')}</div></div>`).join('');
+}
+function chooseSeat(id){pax[pickFor].seat=id;closeSeat();render2();}
+
+function render3(){
+  el('view').innerHTML=`
+    <div class="lbl">Resumo</div>
+    <div class="resumo">
+      <div class="r"><span>Trecho</span><span>${sel.origem} → ${sel.destino}</span></div>
+      <div class="r"><span>Transporte</span><span>${sel.transporte.nome}</span></div>
+      <div class="r"><span>Data</span><span>${(sel.transporte.datas.find(d=>d.iso===sel.data)||{}).label||sel.data}</span></div>
+      ${pax.map((p,i)=>`<div class="r"><span>${p.nome||('Passageiro '+(i+1))}${p.seat?(' · '+p.seat):''}</span><span>${brl(sel.transporte.preco)}</span></div>`).join('')}
+      <div class="tot"><span>Total</span><span>${brl(sel.transporte.preco*pax.length)}</span></div>
+    </div>
+    <div class="err" id="erro3"></div>
+    <button class="btn" id="bfin" onclick="finalizar()">Finalizar e gerar PIX</button>
+    <button class="btn ghost" onclick="setStep(2)">← Voltar</button>
+    <div id="resultado"></div>`;
+}
+async function finalizar(){
+  const b=el('bfin'); b.disabled=true; b.textContent='Gerando…';
+  try{
+    const body={origem:sel.origem,destino:sel.destino,data:sel.data,lancha:sel.transporte.nome,
+      passageiros:pax.map(p=>({nome:p.nome,cpf:p.cpf,poltrona:p.seat}))};
+    const r=await fetch(URL_FIN,{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-TOKEN':CSRF},body:JSON.stringify(body)});
+    const j=await r.json();
+    if(!j.ok){ b.disabled=false; b.textContent='Finalizar e gerar PIX'; return showErr('erro3',j.erro||'Não consegui finalizar.'); }
+    b.style.display='none';
+    const res=el('resultado');
+    if(j.modo==='dinamico'){
+      res.innerHTML=`<div class="center" style="margin-top:14px">
+        ${j.qr_base64?`<img class="qr" src="data:image/png;base64,${j.qr_base64}">`:''}
+        <div class="muted">PIX • ${brl(j.total)}</div>
+        <div class="copia" id="cc">${j.copia_cola||''}</div>
+        <button class="btn ghost" onclick="navigator.clipboard&&navigator.clipboard.writeText(@json('').concat(el('cc').textContent))">Copiar código PIX</button>
+        <div class="note" style="margin-top:12px">✅ Assim que o pagamento cair, sua passagem chega automaticamente no WhatsApp${pax.length>1?' (um PDF por passageiro)':''}.</div>
+      </div>`;
+    } else {
+      res.innerHTML=`<div class="center" style="margin-top:14px">
+        <div class="note">✅ Cadastro finalizado! Enviamos no seu WhatsApp o pedido do <b>comprovante</b>.${j.pix?`<div class="copia" style="margin-top:8px">PIX: ${j.pix}</div>`:''}</div>
+        <div class="note" style="background:#fff7ed;border-color:#fed7aa;color:#9a3412;margin-top:10px">⏳ Sua poltrona fica reservada por ${j.minutos} min. Pague e mande o comprovante no WhatsApp que um atendente confirma.</div>
+      </div>`;
+    }
+  }catch(e){ b.disabled=false; b.textContent='Finalizar e gerar PIX'; showErr('erro3','Erro de conexão. Tente de novo.'); }
+}
+render();
+</script>
+</body>
+</html>

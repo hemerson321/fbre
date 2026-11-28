@@ -259,6 +259,34 @@ class Vagas
     }
 
     /** Dados pra desenhar o mapa (imagem) que o agente manda no WhatsApp: fileiras, ocupadas e as poltronas da conversa. */
+    /**
+     * Mapa de poltronas pro SELETOR PÚBLICO (autoatendimento): linhas desenhadas + ocupadas,
+     * SEM exigir reserva prévia. Mesma fonte de verdade (indisponiveis) do resto do sistema.
+     */
+    public function mapaLivre(string $origem, string $destino, ?Carbon $data, ?string $lancha, int $conversaId = 0): ?array
+    {
+        [$origem, $destino] = [$this->canon($origem), $this->canon($destino)];
+        $rota = $this->rotaDoTrecho($origem, $destino, $data, $lancha);
+        if (! $rota || ! $rota->embarcacao || ! $rota->embarcacao->usa_poltrona) return null;
+        $emb = $rota->embarcacao;
+        $layout = str_replace("\r", '', trim((string) ($emb->poltronas_lista ?? '')));
+        if ($layout === '') return null;
+        $linhas = [];
+        foreach (preg_split('/\n/', $layout) as $linha) {
+            if (trim($linha) === '') continue;
+            $p = explode('|', $linha);
+            $linhas[] = [
+                array_values(array_filter(preg_split('/\s+/', trim($p[0] ?? '')), fn ($x) => $x !== '')),
+                array_values(array_filter(preg_split('/\s+/', trim($p[1] ?? '')), fn ($x) => $x !== '')),
+            ];
+        }
+        return [
+            'lancha' => (string) $emb->nome,
+            'linhas' => $linhas,
+            'ocupadas' => array_map(fn ($x) => (string) $x, $this->indisponiveis($emb, $rota->id, $data, $origem, $destino, $conversaId ?: null)),
+        ];
+    }
+
     public function mapaDados(string $origem, string $destino, ?Carbon $data, ?string $lancha, int $conversaId): ?array
     {
         [$origem, $destino] = [$this->canon($origem), $this->canon($destino)]; // 'Tefé' -> 'Tefe' (nome exato do cadastro)
