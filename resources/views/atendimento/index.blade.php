@@ -270,8 +270,6 @@
           <a :href="vendaUrl()" target="_blank" class="text-xs text-slate-500 underline">tela cheia ↗</a>
         </div>
         <div class="flex-1 min-h-0 relative">
-          {{-- texto de fundo (fica ATRÁS do iframe; o iframe cobre quando pinta) --}}
-          <div class="absolute inset-0 flex items-center justify-center text-slate-300 text-sm pointer-events-none">carregando venda…</div>
           <template x-if="vendaSrc">
             <iframe :src="vendaSrc" class="absolute inset-0 w-full h-full border-0 bg-white"></iframe>
           </template>
