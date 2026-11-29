@@ -21,8 +21,12 @@ use Illuminate\Support\Facades\File;
  */
 class BackupController extends Controller
 {
-    /** Tabelas de sistema que não vão no backup (sessão/cache/fila): restaurá-las derrubaria quem está logado. */
-    protected const PULAR = ['sessions', 'cache', 'cache_locks', 'jobs', 'job_batches', 'failed_jobs'];
+    /**
+     * Tabelas de sistema que não vão no backup (sessão/cache/fila): restaurá-las derrubaria quem
+     * está logado. A fila_impressao também fica fora: é transitória, os "dados" de cada impressão
+     * são enormes (estouravam o pacote do MySQL na importação) e restaurá-la poderia reimprimir.
+     */
+    protected const PULAR = ['sessions', 'cache', 'cache_locks', 'jobs', 'job_batches', 'failed_jobs', 'fila_impressao'];
 
     /** Tabelas sem empresa_id que pertencem à empresa pelo pai: filha => [tabela pai, coluna da filha]. */
     protected const FILHAS = [
@@ -37,7 +41,7 @@ class BackupController extends Controller
         'Usuários' => ['users', 'password_reset_tokens', 'personal_access_tokens'],
         'Transportes, rotas e preços' => ['embarcacoes', 'rotas', 'rota_paradas', 'viagens', 'localidades', 'trecho_precos', 'camarotes', 'camarote_precos', 'taxas_embarque', 'poltronas_bloqueadas', 'poltrona_holds'],
         'Passagens e clientes' => ['passagens', 'passagem_passageiros', 'pessoas', 'pre_cadastros', 'auto_links', 'orcamentos', 'importacoes'],
-        'Encomendas e fretes' => ['encomendas', 'encomenda_itens', 'eventos', 'capturas', 'fretes', 'frete_itens', 'frete_veiculos', 'fila_impressao'],
+        'Encomendas e fretes' => ['encomendas', 'encomenda_itens', 'eventos', 'capturas', 'fretes', 'frete_itens', 'frete_veiculos'],
         'Caixa e financeiro' => ['pagamentos', 'prestacoes', 'cobrancas', 'clientes_faturado'],
         'Atendimento (WhatsApp)' => ['conversas', 'mensagens', 'atend_telas', 'atend_respostas', 'atend_etiquetas', 'atend_agendadas', 'agente_usos'],
         'Marketing / telas' => ['marketing_audios', 'marketing_disparos', 'marketing_programacoes', 'marketing_terminais', 'signage_midias', 'signage_telas'],
@@ -332,11 +336,18 @@ class BackupController extends Controller
                 else { $q->offset($offset); }
                 $rows = $q->get();
                 if ($rows->isEmpty()) break;
-                $vals = [];
+                // junta até ~1 MB por INSERT: um comando maior que o max_allowed_packet do MySQL
+                // derruba a conexão na importação ("server has gone away")
+                $vals = []; $tam = 0;
                 foreach ($rows as $r) {
                     $r = (array) $r;
                     if ($cols === null) $cols = '('.implode(',', array_map(fn ($c) => '`'.str_replace('`', '``', $c).'`', array_keys($r))).')';
-                    $vals[] = '('.implode(',', array_map(fn ($v) => $v === null ? 'NULL' : $pdo->quote((string) $v), array_values($r))).')';
+                    $linha = '('.implode(',', array_map(fn ($v) => $v === null ? 'NULL' : $pdo->quote((string) $v), array_values($r))).')';
+                    if ($vals && $tam + strlen($linha) > 1048576) {
+                        $w('INSERT INTO '.$qt.' '.$cols.' VALUES '.implode(',', $vals).';');
+                        $vals = []; $tam = 0;
+                    }
+                    $vals[] = $linha; $tam += strlen($linha);
                     if ($temId) $ultimo = $r['id'];
                     if ($empresaId && $comArquivos) {
                         foreach ($r as $v) {
@@ -346,7 +357,7 @@ class BackupController extends Controller
                         }
                     }
                 }
-                $w('INSERT INTO '.$qt.' '.$cols.' VALUES '.implode(',', $vals).';');
+                if ($vals) $w('INSERT INTO '.$qt.' '.$cols.' VALUES '.implode(',', $vals).';');
                 $offset += $rows->count();
                 if ($rows->count() < 500) break;
             }
