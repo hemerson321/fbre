@@ -23,6 +23,14 @@
       </select>
     </div>
     <div class="text-xs text-slate-500" x-show="titulo" x-text="'📄 ' + titulo"></div>
+    <div class="sm:col-span-3">
+      <label class="label">Lançar como pago (prestação de contas)?</label>
+      <div class="flex flex-wrap gap-2">
+        <button type="button" class="btn btn-sm" :class="modo==='pago' ? 'bg-emerald-600 text-white' : 'bg-slate-100'" @click="modo='pago'">✅ Sim — pago, vai pra prestação de contas</button>
+        <button type="button" class="btn btn-sm" :class="modo==='aberto' ? 'bg-amber-500 text-white' : 'bg-slate-100'" @click="modo='aberto'">⏳ Não — deixar em aberto</button>
+      </div>
+      <div class="text-[11px] text-slate-500 mt-1" x-text="modo==='pago' ? 'Lança o recebimento com a forma do PDF, sem entrar em caixa nenhum. As passagens ficam pagas e aparecem na Prestação de contas do transporte.' : 'Sem pagamento: só entram na prestação depois que alguém der baixa em cada passagem.'"></div>
+    </div>
   </div>
 
   <div class="card p-3 text-sm" x-show="carregando">⏳ <span x-text="carregando"></span></div>
@@ -35,7 +43,7 @@
         <div class="card p-3"><div class="text-[11px] text-slate-500">Vão entrar</div><div class="text-xl font-bold text-emerald-700" x-text="res.resumo.importar"></div><div class="text-[10px] text-slate-400" x-text="res.resumo.pax + ' passageiro(s) c/ colo'"></div></div>
         <div class="card p-3"><div class="text-[11px] text-slate-500">Puladas</div><div class="text-xl font-bold text-slate-600" x-text="res.resumo.pular"></div><div class="text-[10px] text-slate-400">canceladas / já importadas</div></div>
         <div class="card p-3"><div class="text-[11px] text-slate-500">Com problema</div><div class="text-xl font-bold" :class="res.resumo.erros ? 'text-rose-600' : 'text-slate-400'" x-text="res.resumo.erros"></div></div>
-        <div class="card p-3"><div class="text-[11px] text-slate-500">Total em aberto</div><div class="text-xl font-bold" x-text="brl(res.resumo.total)"></div></div>
+        <div class="card p-3"><div class="text-[11px] text-slate-500" x-text="modo==='pago' ? 'Total (pago → prestação)' : 'Total em aberto'"></div><div class="text-xl font-bold" x-text="brl(res.resumo.total)"></div></div>
       </div>
 
       <div class="card p-3 text-xs flex flex-wrap gap-2" x-show="Object.keys(res.resumo.por_forma||{}).length">
@@ -79,7 +87,7 @@
       <div class="flex flex-wrap items-center gap-2 text-xs">
         <label class="flex items-center gap-1"><input type="checkbox" x-model="soProblemas"> mostrar só com problema</label>
         <span class="ml-auto text-slate-500" x-show="res.resumo.erros">As linhas com problema ficam de fora (dá pra importar o resto).</span>
-        <button class="btn btn-primary" :disabled="importando || !res.resumo.importar" @click="importar()" x-text="importando ? 'Importando…' : ('📥 Importar ' + res.resumo.importar + ' passagem(ns)')"></button>
+        <button class="btn btn-primary" :disabled="importando || !res.resumo.importar" @click="importar()" x-text="importando ? 'Importando…' : ('📥 Importar ' + res.resumo.importar + ' passagem(ns) ' + (modo==='pago' ? 'como pagas' : 'em aberto'))"></button>
       </div>
     </div>
   </template>
@@ -93,7 +101,7 @@
       <div class="flex flex-wrap items-center gap-2 border-t py-2 text-sm" x-data="{conf:false}">
         <div class="flex-1 min-w-0">
           <div class="font-medium truncate">#{{ $imp->id }} · {{ $imp->titulo ?: $imp->arquivo }}</div>
-          <div class="text-[11px] text-slate-500">{{ $imp->created_at->format('d/m/Y H:i') }} · {{ $imp->usuario->name ?? '—' }} · 🚤 {{ $imp->embarcacao->nome ?? '—' }} · {{ $imp->qtd_passagens }} passagem(ns) · {{ $imp->qtd_passageiros }} pax · R$ {{ number_format((float) $imp->total, 2, ',', '.') }}</div>
+          <div class="text-[11px] text-slate-500">{{ $imp->created_at->format('d/m/Y H:i') }} · {{ $imp->usuario->name ?? '—' }} · 🚤 {{ $imp->embarcacao->nome ?? '—' }} · {{ $imp->qtd_passagens }} passagem(ns) · {{ $imp->qtd_passageiros }} pax · R$ {{ number_format((float) $imp->total, 2, ',', '.') }} · {{ ($imp->resumo['modo'] ?? 'aberto') === 'pago' ? '✅ pago (prestação)' : '⏳ em aberto' }}</div>
         </div>
         <button type="button" class="btn btn-sm bg-rose-50 text-rose-700" x-show="!conf" @click="conf=true">🗑️ Apagar importação</button>
         <form method="post" action="{{ route('importacao.excluir', $imp) }}" x-show="conf" class="flex items-center gap-2">
@@ -176,7 +184,7 @@ function impTool() {
   const k = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
   return {
     embarcacao_id: '', titulo: '', arquivo: '', linhas: [], totalPax: null, res: null, erro: '', carregando: '', importando: false, feito: '',
-    mapaCid: {}, mapaVend: {}, soProblemas: false,
+    mapaCid: {}, mapaVend: {}, soProblemas: false, modo: 'pago',
     get filtradas() { return this.res ? (this.soProblemas ? this.res.linhas.filter(l => l.acao === 'erro') : this.res.linhas) : []; },
     brl(v) { return 'R$ ' + Number(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); },
     async lerArquivo(ev) {
@@ -196,7 +204,7 @@ function impTool() {
       } catch (e) { this.erro = e.message || String(e); }
       this.carregando = '';
     },
-    corpo() { return { linhas: this.linhas, embarcacao_id: this.embarcacao_id, mapa_cidades: this.mapaCid, mapa_vendedores: this.mapaVend, arquivo: this.arquivo, titulo: this.titulo }; },
+    corpo() { return { linhas: this.linhas, embarcacao_id: this.embarcacao_id, mapa_cidades: this.mapaCid, mapa_vendedores: this.mapaVend, arquivo: this.arquivo, titulo: this.titulo, modo: this.modo }; },
     async post(url) {
       const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': csrf }, body: JSON.stringify(this.corpo()) });
       let j = {}; try { j = await r.json(); } catch (e) { j = { erro: 'Erro ' + r.status + ' no servidor.' }; }
@@ -217,7 +225,7 @@ function impTool() {
       const j = await this.post(@json(route('importacao.importar')));
       this.importando = false;
       if (j.erro) { this.erro = j.erro; return; }
-      this.feito = '✅ ' + j.criadas + ' passagem(ns) importada(s) em aberto. Atualizando a lista…';
+      this.feito = '✅ ' + j.criadas + ' passagem(ns) importada(s) ' + (this.modo === 'pago' ? 'como pagas (prestação de contas).' : 'em aberto.') + ' Atualizando a lista…';
       this.res = null; this.linhas = [];
       setTimeout(() => location.reload(), 1200);
     },

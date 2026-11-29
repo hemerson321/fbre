@@ -150,6 +150,7 @@ class CaixaController extends Controller
 
         $base = Pagamento::where('estornado', false)
             ->where('meio', '!=', 'desconto')
+            ->where(fn ($q) => $q->whereNull('categoria')->orWhere('categoria', '!=', \App\Http\Controllers\ImportacaoController::CATEGORIA)) // importação de PDF não entra no caixa
             ->when($seguraCaixa, fn ($q) => $q->where($soPrestado))
             ->when($encIds === null && ! $dataViagem, fn ($q) => $q->whereBetween('created_at', [$inicio, $fim]))
             ->when($encIds !== null, fn ($q) => $q->whereIn('encomenda_id', $encIds))
@@ -509,6 +510,7 @@ class CaixaController extends Controller
                 ->selectRaw("user_id, COUNT(*) as qtd, COALESCE(SUM(valor),0) as total, COALESCE(SUM(CASE WHEN meio='dinheiro' THEN valor ELSE 0 END),0) as dinheiro, COALESCE(SUM(CASE WHEN meio='pix' THEN valor ELSE 0 END),0) as pix")
                 ->groupBy('user_id')->get()->keyBy('user_id');
             $ultOp = Pagamento::where('estornado', false)->where('tipo_mov', '!=', 'saida')->where('conferido', true)->whereNotNull('conferido_em')
+                ->where(fn ($q) => $q->whereNull('categoria')->orWhere('categoria', '!=', \App\Http\Controllers\ImportacaoController::CATEGORIA))
                 ->whereNull('prestacao_id')->whereNull('acerto_lote')->whereIn('user_id', $opIdsBalcao)
                 ->selectRaw('user_id, MAX(conferido_em) as em')->groupBy('user_id')->pluck('em', 'user_id');
             $operadoresPrest = \App\Models\User::whereIn('id', $opIdsBalcao)->orderBy('name')->get(['id', 'name'])
