@@ -207,6 +207,7 @@ document.addEventListener('alpine:init', () => {
           ['r'=>route('admin.dashboard'), 'l'=>'Dashboard', 'i'=>'📊'],
           ['r'=>route('simulacao.telas'), 'l'=>'Simulação (demo)', 'i'=>'🧪'],
       ];
+      if ($u->isSuper() || (config('fbre.single') && $u->isAdmin())) $subAdmin['Painel'][] = ['r'=>route('admin.backup'), 'l'=>'Backup / Importar banco', 'i'=>'💾'];
       $admFlat = [];
       foreach ($subAdmin as $cat => $its) { $admFlat[] = ['sec'=>$cat]; foreach ($its as $it) $admFlat[] = $it; }
       $grupos['Administração'] = $admFlat;

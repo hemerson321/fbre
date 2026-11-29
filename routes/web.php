@@ -320,6 +320,13 @@ Route::middleware('auth')->group(function () {
     // ---------------- Admin da empresa ----------------
     Route::prefix('admin')->middleware('perm:admin')->name('admin.')->group(function () {
         Route::get('/dashboard', [\App\Http\Controllers\Admin\DashboardController::class, 'index'])->name('dashboard');
+        // Backup / importar o banco inteiro (só super admin — checado no controller)
+        Route::get('/backup', [\App\Http\Controllers\Admin\BackupController::class, 'index'])->name('backup');
+        Route::post('/backup/exportar', [\App\Http\Controllers\Admin\BackupController::class, 'exportar'])->name('backup.exportar');
+        Route::post('/backup/enviar', [\App\Http\Controllers\Admin\BackupController::class, 'enviar'])->name('backup.enviar');
+        Route::post('/backup/importar', [\App\Http\Controllers\Admin\BackupController::class, 'importar'])->name('backup.importar');
+        Route::get('/backup/baixar/{arquivo}', [\App\Http\Controllers\Admin\BackupController::class, 'baixar'])->name('backup.baixar')->where('arquivo', '[A-Za-z0-9._-]+');
+        Route::delete('/backup/{arquivo}', [\App\Http\Controllers\Admin\BackupController::class, 'excluir'])->name('backup.excluir')->where('arquivo', '[A-Za-z0-9._-]+');
         Route::get('/empresa', [EmpresaController::class, 'editar'])->name('empresa');
         Route::post('/empresa', [EmpresaController::class, 'salvar']);
         Route::resource('usuarios', UsuarioController::class)->except(['show']);
