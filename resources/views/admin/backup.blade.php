@@ -5,7 +5,7 @@
 
   <div class="rounded-2xl px-4 py-3 text-white flex items-center gap-3" style="background:#334155">
     <span class="text-2xl">💾</span>
-    <div><div class="font-bold">Backup / Importar banco</div><div class="text-[11px] opacity-80">Exporta o banco inteiro (todas as empresas) e importa tudo ou só o que você escolher</div></div>
+    <div><div class="font-bold">Backup / Importar banco</div><div class="text-[11px] opacity-80">Exporta o banco inteiro ou só uma empresa, e importa tudo ou só o que você escolher</div></div>
   </div>
 
   @if(session('ok'))<div class="rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 px-3 py-2 text-sm">✅ {{ session('ok') }}</div>@endif
@@ -16,8 +16,18 @@
     {{-- EXPORTAR --}}
     <form method="post" action="{{ route('admin.backup.exportar') }}" class="card p-4 space-y-3" x-data="{ gerando:false }" @submit="gerando=true; setTimeout(()=>gerando=false, 15000)">
       @csrf
-      <div class="font-semibold">⬇️ Exportar tudo</div>
-      <div class="text-xs text-slate-500">Gera um .zip com todas as tabelas: empresas, configurações, usuários, transportes, rotas, passagens, encomendas, caixa, atendimento… O arquivo fica guardado aqui embaixo e já baixa.</div>
+      <div class="font-semibold">⬇️ Exportar</div>
+      <div class="text-xs text-slate-500">Gera um .zip com as tabelas: empresas, configurações, usuários, transportes, rotas, passagens, encomendas, caixa, atendimento… O arquivo fica guardado aqui embaixo e já baixa.</div>
+      <label class="block text-sm">
+        <span class="text-xs text-slate-500">O que exportar</span>
+        <select name="empresa_id" class="input w-full">
+          <option value="">🌐 Tudo (todas as empresas)</option>
+          @foreach($empresas as $e)
+            <option value="{{ $e->id }}">🏢 Só a empresa: {{ $e->nome }}</option>
+          @endforeach
+        </select>
+      </label>
+      <div class="text-[11px] text-slate-500">Exportando só uma empresa, vai tudo que é dela: passagens, encomendas, transportes, rotas, caixa, usuários, logomarca e configurações — e, ao importar em outro servidor, substitui só os dados dessa empresa, sem mexer nas outras.</div>
       <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="com_arquivos" value="1" checked> Incluir arquivos (logos, fotos, comprovantes, mídias)</label>
       <button class="btn btn-primary" :disabled="gerando" x-text="gerando ? 'Gerando… (pode demorar)' : '💾 Gerar e baixar backup'"></button>
     </form>
@@ -44,6 +54,9 @@
     <input type="hidden" name="arquivo" value="{{ $escolhido['nome'] }}">
     <div class="font-semibold">📦 {{ $escolhido['nome'] }}</div>
     <div class="text-xs text-slate-500">{{ $escolhido['cabecalho'] }} · {{ count($escolhido['tabelas']) }} tabelas · {{ $escolhido['arquivos'] }} arquivo(s) de mídia</div>
+    @if($escolhido['empresa'] ?? null)
+      <div class="rounded-xl bg-sky-50 border border-sky-200 text-sky-900 text-xs px-3 py-2">🏢 Backup <b>só da empresa {{ \Illuminate\Support\Str::after($escolhido['empresa'], ' ') }}</b>: importar substitui apenas os dados dessa empresa, sem mexer nas outras.</div>
+    @endif
 
     <div class="flex flex-wrap gap-2">
       <button type="button" class="btn btn-sm" :class="modo==='tudo' ? 'bg-emerald-600 text-white' : 'bg-slate-100'" @click="modo='tudo'">🌐 Tudo (dados, empresa, layout, usuários, arquivos)</button>
@@ -80,7 +93,11 @@
     </div>
 
     <div class="rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs px-3 py-2">
-      ⚠️ Cada tabela importada <b>substitui</b> a que está no sistema agora (some o que não estiver no arquivo). Antes de importar, o sistema salva sozinho um backup do estado atual ("antes-de-importar-…"), que aparece na lista abaixo pra voltar se precisar. Depois de importar, rode <code>php artisan migrate --force</code> se o backup for de uma versão mais antiga.
+      @if($escolhido['empresa'] ?? null)
+        ⚠️ Em cada tabela marcada, os dados <b>dessa empresa</b> são substituídos pelos do arquivo (some o que não estiver nele; as outras empresas ficam como estão). Antes de importar, o sistema salva sozinho um backup completo do estado atual ("antes-de-importar-…"), que aparece na lista abaixo pra voltar se precisar.
+      @else
+        ⚠️ Cada tabela importada <b>substitui</b> a que está no sistema agora (some o que não estiver no arquivo). Antes de importar, o sistema salva sozinho um backup do estado atual ("antes-de-importar-…"), que aparece na lista abaixo pra voltar se precisar. Depois de importar, rode <code>php artisan migrate --force</code> se o backup for de uma versão mais antiga.
+      @endif
     </div>
     <div class="flex flex-wrap items-center gap-2">
       <input name="confirmar" x-model="conf" class="input w-56" placeholder="Digite IMPORTAR">
