@@ -69,6 +69,24 @@ class CaixaController extends Controller
 
     public function index(Request $request)
     {
+        try {
+            $r = $this->indexCaixa($request);
+            // renderiza aqui dentro pra erro da TELA (Blade) também cair no diagnóstico
+            if ($r instanceof \Illuminate\Contracts\View\View) return response($r->render());
+            return $r;
+        } catch (\Throwable $e) {
+            // Diagnóstico: admin vê o motivo do erro em vez da tela "500" muda.
+            $u = auth()->user();
+            if ($u && ($u->isAdmin() || $u->isSuper())) {
+                report($e);
+                return response('<pre style="white-space:pre-wrap;font:13px monospace;padding:16px">CAIXA ERRO: '.e(get_class($e).': '.$e->getMessage()."\n".$e->getFile().':'.$e->getLine()."\n\n".mb_substr($e->getTraceAsString(), 0, 3000)).'</pre>', 500);
+            }
+            throw $e;
+        }
+    }
+
+    protected function indexCaixa(Request $request)
+    {
         [$inicio, $fim, $periodo] = $this->periodo($request);
         // Caixa abre nos ÚLTIMOS 30 DIAS (de 30 dias atrás até agora) quando nenhum período foi escolhido. Relatório segue no padrão dele.
         if (! $request->filled('periodo') && ! $request->boolean('__relatorio')) {
