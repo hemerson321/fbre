@@ -71,6 +71,18 @@ class ImportacaoController extends Controller
 
     // ------------------------------------------------------------------ núcleo
 
+    /** Pagamentos lançados pela importação: ficam fora do caixa (o caixa ignora essa categoria). */
+    public const CATEGORIA = 'Importação PDF';
+
+    protected static function meioDaForma(string $f): string
+    {
+        $k = self::k($f);
+        if (str_contains($k, 'pix')) return 'pix';
+        if (str_contains($k, 'debito')) return 'debito';
+        if (str_contains($k, 'cartao') || str_contains($k, 'credito')) return 'credito';
+        return 'dinheiro';
+    }
+
     protected static function k($s): string
     {
         return preg_replace('/[^a-z0-9]+/', '', mb_strtolower(Str::ascii(trim((string) $s))));
@@ -172,6 +184,9 @@ class ImportacaoController extends Controller
         if (count($linhas) > 3000) return ['erro' => 'PDF grande demais (máx. 3000 linhas por vez).'];
         $mapaCid = (array) $request->input('mapa_cidades', []);
         $mapaVend = (array) $request->input('mapa_vendedores', []);
+        // pago = lança o recebimento (marcado "Importação PDF": não aparece em caixa nenhum) e a passagem
+        // fica paga → entra na Prestação de contas do transporte. aberto = sem pagamento.
+        $modo = $request->input('modo') === 'pago' ? 'pago' : 'aberto';
 
         $rotas = Rota::with('paradas')->where('ativo', true)->where('embarcacao_id', $emb->id)->get();
         if ($rotas->isEmpty()) $rotas = Rota::with('paradas')->where('ativo', true)->get();
@@ -192,7 +207,7 @@ class ImportacaoController extends Controller
         }
 
         $cidFalta = []; $vendFalta = []; $saida = [];
-        $resumo = ['importar' => 0, 'pular' => 0, 'erros' => 0, 'pax' => 0, 'total' => 0.0, 'por_forma' => []];
+        $resumo = ['importar' => 0, 'pular' => 0, 'erros' => 0, 'pax' => 0, 'total' => 0.0, 'por_forma' => [], 'modo' => $modo];
         $plano = [];
         foreach ($linhas as $i => $l) {
             $ticket = preg_replace('/\D/', '', (string) ($l['ticket'] ?? ''));
@@ -272,7 +287,7 @@ class ImportacaoController extends Controller
 
         $meuId = (int) auth()->id();
         $ids = [];
-        $imp = DB::transaction(function () use ($plano, $emb, $meuId, &$ids, $request, $resumo) {
+        $imp = DB::transaction(function () use ($plano, $emb, $meuId, &$ids, $request, $resumo, $modo) {
             foreach ($plano as $it) {
                 ['l' => $l, 'row' => $row, 'rota' => $rota, 'data' => $data, 'userId' => $userId] = $it;
                 $viagemId = null;
@@ -329,6 +344,25 @@ class ImportacaoController extends Controller
                         'valor_passagem' => 0, 'valor_taxa' => 0, 'valor_alimentacao' => 0, 'valor_integral' => 0, 'valor_total' => 0,
                         'observacao' => 'Colo de '.trim($row['nome']),
                     ]);
+                }
+                if ($modo === 'pago' && $row['valor'] > 0.009) {
+                    $pg = new Pagamento([
+                        'empresa_id' => $p->empresa_id,
+                        'modulo' => 'passagem',
+                        'origem_id' => $p->id,
+                        'encomenda_id' => null,
+                        'meio' => self::meioDaForma($row['forma']),
+                        'pix_auto' => false,
+                        'valor' => $row['valor'],
+                        'user_id' => $userId ?: $meuId,
+                        'momento' => 'cadastro',
+                        'tipo_mov' => 'entrada',
+                        'categoria' => self::CATEGORIA,
+                        'conferido' => true,
+                        'conferido_em' => now(),
+                    ]);
+                    if ($compra) $pg->created_at = $compra->copy()->setTime(12, 0);
+                    $pg->save();
                 }
                 $p->recalcular();
                 $ids[] = $p->id;
