@@ -7,4 +7,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Acionar deploy
-        run: curl -fsS -X POST "${{ secrets.EASYPANEL_DEPLOY_URL || 'http://147.93.1.215:3000/api/deploy/0a12b68623527875dbbebb90d467490294b33806f2d3d4bb' }}"
+        env:
+          EASYPANEL_DEPLOY_URL: ${{ secrets.EASYPANEL_DEPLOY_URL }}
+        run: |
+          if [ -z "$EASYPANEL_DEPLOY_URL" ]; then
+            echo "::error::Secret EASYPANEL_DEPLOY_URL não configurado (Settings → Secrets and variables → Actions)."
+            exit 1
+          fi
+          curl -fsS -X POST "$EASYPANEL_DEPLOY_URL"

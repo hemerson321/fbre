@@ -96,8 +96,9 @@ docker/                    nginx.conf, php.ini, supervisord.conf, entrypoint.sh
 - ℹ️ Sem acesso ao servidor (EC2/EasyPanel), ao banco ou aos logs de produção — as mudanças são feitas
   no código e entram no ar pelo deploy automático da `main`.
 - ⚠️ Pontos de atenção encontrados:
-  1. O webhook de deploy do EasyPanel está **escrito no `.github/workflows/deploy.yml`** como valor padrão,
-     num repositório público: qualquer pessoa pode disparar um deploy. Ideal: deixar só o secret `EASYPANEL_DEPLOY_URL`.
+  1. O webhook de deploy do EasyPanel estava **escrito no `.github/workflows/deploy.yml`** num repositório público.
+     ✅ Corrigido na fase 1: agora o workflow usa só o secret `EASYPANEL_DEPLOY_URL`.
+     ⚠️ O link antigo continua no histórico do Git: **gere um novo token de deploy no EasyPanel** e salve no secret.
   2. `.env.example` traz `SEED_ADMIN_PASSWORD=mudar123` — garantir que produção usa outra senha.
   3. Raiz do repo tem muitos `*.py` e `*.patch` soltos de edições antigas; podem ir para uma pasta `_legado/`.
   4. Não há testes automatizados reais — mudanças são validadas manualmente após o deploy.
@@ -117,5 +118,5 @@ docker/                    nginx.conf, php.ini, supervisord.conf, entrypoint.sh
 
 | # | Data | Fase / tarefa | Status | Arquivos alterados | PR |
 |---|---|---|---|---|---|
-| 1 | 11/12/2026 | Análise inicial do repositório e criação deste documento | ✅ Concluído | `PROJECT_STATUS.md` (novo), `CLAUDE.md` (link para este documento) | — |
+| 1 | 11/12/2026 | Análise inicial, criação deste documento e proteção do webhook de deploy | ✅ Concluído | `PROJECT_STATUS.md` (novo), `CLAUDE.md` (link para este documento), `.github/workflows/deploy.yml` (webhook só via secret) | PR #3 |
 | 2 | — | *(próxima tarefa — ex.: ajustar impressão do PDF)* | ⏳ Aguardando pedido | — | — |
