@@ -17,3 +17,7 @@ Leia `README.md` (documento-mestre do projeto) antes de qualquer alteração.
 - `php artisan migrate --seed` — cria tabelas e empresas iniciais (GERATEC + Oliveira)
 - `php artisan serve` — dev local
 - Deploy: push na `main` → EasyPanel builda o `Dockerfile`.
+
+## Status e histórico de tarefas
+- Veja `PROJECT_STATUS.md`: visão geral, mapa de PDF/impressão e a tabela **Fases do trabalho**.
+- **Toda tarefa concluída deve ser registrada lá**, com a lista de arquivos alterados.
