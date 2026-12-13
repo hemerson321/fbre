@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Hash;
  * Força o login "admin" e a SENHA do administrador do cliente.
  * A migration anterior (0001_01_13) só rodou uma vez, antes da senha existir,
  * e o seeder não mexe na senha de quem já existe — por isso esta aplica de fato.
- * SEED_ADMIN_PASSWORD tem prioridade; senão usa a senha padrão (repo privado).
+ * Só troca a senha se SEED_ADMIN_PASSWORD estiver definida (não há senha padrão no código).
  */
 return new class extends Migration
 {
@@ -17,7 +17,10 @@ return new class extends Migration
         $empresa = DB::table('empresas')->where('slug', 'oliveira')->first();
         if (! $empresa) return;
 
-        $senha = env('SEED_ADMIN_PASSWORD') ?: 'Malu2013@123';
+        $senha = env('SEED_ADMIN_PASSWORD');
+
+        $update = ['login' => 'admin', 'updated_at' => now()];
+        if (! empty($senha)) $update['password'] = Hash::make($senha);
 
         DB::table('users')
             ->where('empresa_id', $empresa->id)
@@ -27,11 +30,7 @@ return new class extends Migration
                   ->orWhere('login', 'oliveira')
                   ->orWhere('email', 'admin@oliveira.fbre');
             })
-            ->update([
-                'login'      => 'admin',
-                'password'   => Hash::make($senha),
-                'updated_at' => now(),
-            ]);
+            ->update($update);
     }
 
     public function down(): void {}
